@@ -53,21 +53,122 @@ public sealed class NotificationDispatcherTests
     }
 
     [Fact]
-    public async Task SendAsync_WhenMultipleChannelsFail_ShouldReturnValidationErrorWithAllErrors()
+    public async Task SendAsync_WhenMultipleChannelsFailValidation_ShouldReturnValidationErrorWithAllErrors()
     {
-        var channel1 = Substitute.For<INotificationChannel>();
-        var channel2 = Substitute.For<INotificationChannel>();
+        var dispatcher = new NotificationDispatcher(
+        [
+            FailingChannel(Error.Validation("Channel1.Invalid", "Error 1")),
+            FailingChannel(Error.Validation("Channel2.Invalid", "Error 2")),
+        ]);
 
-        channel1.SendAsync(Arg.Any<INotifiable>(), Arg.Any<INotification>(), Arg.Any<CancellationToken>())
-            .Returns(Error.Failure("Channel1.Error", "Error 1"));
-        channel2.SendAsync(Arg.Any<INotifiable>(), Arg.Any<INotification>(), Arg.Any<CancellationToken>())
-            .Returns(Error.Failure("Channel2.Error", "Error 2"));
-
-        var dispatcher = new NotificationDispatcher([channel1, channel2]);
         var result = await dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification());
 
-        Assert.True(result.IsFailure);
+        var validationError = Assert.IsType<ValidationError>(result.Error);
+        Assert.Equal(["Channel1.Invalid", "Channel2.Invalid"], validationError.Errors.Select(e => e.Code));
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenAnyFailureIsNotValidation_ShouldReturnFirstNonValidationError()
+    {
+        var smtpDown = Error.Failure("Mail.Down", "SMTP down");
+        var dispatcher = new NotificationDispatcher(
+        [
+            FailingChannel(Error.Validation("Channel1.Invalid", "Error 1")),
+            FailingChannel(smtpDown),
+            FailingChannel(Error.Failure("Push.Down", "Push down")),
+        ]);
+
+        var result = await dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification());
+
+        Assert.Equal(smtpDown, result.Error);
+        Assert.Equal(ErrorType.Failure, result.Error.Type);
+    }
+
+    [Fact]
+    public async Task SendAsync_ToSeveralRecipients_ShouldAggregateTheirErrors()
+    {
+        var dispatcher = new NotificationDispatcher([FailingChannel(Error.Validation("Mail.Invalid", "Invalid"))]);
+
+        var result = await dispatcher.SendAsync(
+            [new BasicNotifiable(Guid.NewGuid()), new BasicNotifiable(Guid.NewGuid())],
+            new MultiChannelNotification());
+
         var validationError = Assert.IsType<ValidationError>(result.Error);
         Assert.Equal(2, validationError.Errors.Count);
+    }
+
+    [Fact]
+    public async Task SendAsync_ToSeveralRecipients_ShouldNotRunRecipientsConcurrently()
+    {
+        // Channels such as the EF Core one share a scoped DbContext, which does not support concurrent use.
+        var channel = new ConcurrencyTrackingChannel();
+        var dispatcher = new NotificationDispatcher([channel]);
+        var recipients = Enumerable.Range(0, 5).Select(_ => new BasicNotifiable(Guid.NewGuid())).ToList();
+
+        var result = await dispatcher.SendAsync(recipients, new MultiChannelNotification());
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(5, channel.Calls);
+        Assert.Equal(1, channel.MaxConcurrency);
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenCancelled_ShouldThrowInsteadOfReturningFailure()
+    {
+        var channel = Substitute.For<INotificationChannel>();
+        channel.SendAsync(Arg.Any<INotifiable>(), Arg.Any<INotification>(), Arg.Any<CancellationToken>())
+            .Returns<Task<Result>>(call =>
+            {
+                call.Arg<CancellationToken>().ThrowIfCancellationRequested();
+                return Task.FromResult(Result.Success());
+            });
+        var dispatcher = new NotificationDispatcher([channel]);
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification(), cts.Token));
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenChannelThrows_ShouldReturnUnhandledExceptionFailure()
+    {
+        var channel = Substitute.For<INotificationChannel>();
+        channel.Name.Returns("Mail");
+        channel.SendAsync(Arg.Any<INotifiable>(), Arg.Any<INotification>(), Arg.Any<CancellationToken>())
+            .Returns<Task<Result>>(_ => throw new InvalidOperationException("boom"));
+        var dispatcher = new NotificationDispatcher([channel]);
+
+        var result = await dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification());
+
+        Assert.Equal("Notifications.Mail.UnhandledException", result.Error.Code);
+        Assert.Equal(ErrorType.Failure, result.Error.Type);
+    }
+
+    private static INotificationChannel FailingChannel(Error error)
+    {
+        var channel = Substitute.For<INotificationChannel>();
+        channel.SendAsync(Arg.Any<INotifiable>(), Arg.Any<INotification>(), Arg.Any<CancellationToken>())
+            .Returns(error);
+        return channel;
+    }
+
+    private sealed class ConcurrencyTrackingChannel : INotificationChannel
+    {
+        private int _active;
+
+        public string Name => "Tracking";
+        public int Calls { get; private set; }
+        public int MaxConcurrency { get; private set; }
+
+        public async Task<Result> SendAsync(INotifiable recipient, INotification notification, CancellationToken ct = default)
+        {
+            var active = Interlocked.Increment(ref _active);
+            MaxConcurrency = Math.Max(MaxConcurrency, active);
+            Calls++;
+            await Task.Delay(10, ct);
+            Interlocked.Decrement(ref _active);
+            return Result.Success();
+        }
     }
 }
