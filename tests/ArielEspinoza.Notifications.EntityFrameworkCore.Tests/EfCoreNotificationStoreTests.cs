@@ -36,7 +36,7 @@ public sealed class EfCoreNotificationStoreTests
             OccurredAt = DateTimeOffset.UtcNow
         };
 
-        var result = await store.SaveASync(record);
+        var result = await store.SaveAsync(record);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, await context.Notifications.CountAsync());

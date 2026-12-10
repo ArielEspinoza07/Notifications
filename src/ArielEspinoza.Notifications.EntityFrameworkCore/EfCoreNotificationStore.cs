@@ -12,7 +12,7 @@ internal sealed class EfCoreNotificationStore<TDbContext>(
 {
     private readonly EfCoreNotificationOptions _options = options.Value;
 
-    public async Task<Result> SaveASync(NotificationRecord record, CancellationToken ct = default)
+    public async Task<Result> SaveAsync(NotificationRecord record, CancellationToken ct = default)
     {
         try
         {

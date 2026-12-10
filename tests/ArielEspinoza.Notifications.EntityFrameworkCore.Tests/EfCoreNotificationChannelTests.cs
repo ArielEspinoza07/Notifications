@@ -15,7 +15,7 @@ public sealed class EfCoreNotificationChannelTests
     public async Task SendAsync_WithDatabaseNotification_ShouldSerializeDataAndSaveRecord()
     {
         var store = Substitute.For<INotificationStore>();
-        store.SaveASync(Arg.Any<NotificationRecord>(), Arg.Any<CancellationToken>())
+        store.SaveAsync(Arg.Any<NotificationRecord>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
         var options = Options.Create(new EfCoreNotificationOptions());
@@ -26,7 +26,7 @@ public sealed class EfCoreNotificationChannelTests
         var result = await ((INotificationChannel)channel).SendAsync(recipient, notification);
 
         Assert.True(result.IsSuccess);
-        await store.Received(1).SaveASync(
+        await store.Received(1).SaveAsync(
             Arg.Is<NotificationRecord>(r =>
                 r.RecipientId == recipient.Id &&
                 r.Kind == "InvoicePaid" &&

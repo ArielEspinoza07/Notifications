@@ -38,6 +38,6 @@ public sealed class EfCoreNotificationChannel(
             OccurredAt = payload.OccurredAt
         };
 
-        return await store.SaveASync(record, ct);
+        return await store.SaveAsync(record, ct);
     }
 }
