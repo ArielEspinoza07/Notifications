@@ -34,7 +34,7 @@ public sealed class EfCoreNotificationStoreTests
 
         var record = new NotificationRecord
         {
-            RecipientId = Guid.NewGuid(),
+            RecipientId = Guid.NewGuid().ToString(),
             Kind = "SystemAlert",
             OccurredAt = DateTimeOffset.UtcNow
         };
@@ -99,7 +99,7 @@ public sealed class EfCoreNotificationStoreTests
         new(context, Options.Create(new EfCoreNotificationOptions { AutoSaveChanges = autoSaveChanges }));
 
     private static NotificationRecord NewRecord() =>
-        new() { RecipientId = Guid.NewGuid(), Kind = "SystemAlert", OccurredAt = DateTimeOffset.UtcNow };
+        new() { RecipientId = Guid.NewGuid().ToString(), Kind = "SystemAlert", OccurredAt = DateTimeOffset.UtcNow };
 
     private sealed class FailingSaveInterceptor : SaveChangesInterceptor
     {

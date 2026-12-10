@@ -23,7 +23,7 @@ public sealed class NotificationDispatcherTests
             .Returns(Result.Success());
 
         var dispatcher = CreateDispatcher([channel1, channel2]);
-        var recipient = new BasicNotifiable(Guid.NewGuid());
+        var recipient = new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()));
         var notification = new MultiChannelNotification();
 
         var result = await dispatcher.SendAsync(recipient, notification);
@@ -46,7 +46,7 @@ public sealed class NotificationDispatcherTests
             .Returns(Result.Success());
 
         var dispatcher = CreateDispatcher([failingChannel, healthyChannel]);
-        var recipient = new BasicNotifiable(Guid.NewGuid());
+        var recipient = new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()));
         var notification = new MultiChannelNotification();
 
         var result = await dispatcher.SendAsync(recipient, notification);
@@ -65,7 +65,7 @@ public sealed class NotificationDispatcherTests
             FailingChannel(Error.Validation("Channel2.Invalid", "Error 2")),
         ]);
 
-        var result = await dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification());
+        var result = await dispatcher.SendAsync(new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid())), new MultiChannelNotification());
 
         var validationError = Assert.IsType<ValidationError>(result.Error);
         Assert.Equal(["Channel1.Invalid", "Channel2.Invalid"], validationError.Errors.Select(e => e.Code));
@@ -82,7 +82,7 @@ public sealed class NotificationDispatcherTests
             FailingChannel(Error.Failure("Push.Down", "Push down")),
         ]);
 
-        var result = await dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification());
+        var result = await dispatcher.SendAsync(new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid())), new MultiChannelNotification());
 
         Assert.Equal(smtpDown, result.Error);
         Assert.Equal(ErrorType.Failure, result.Error.Type);
@@ -94,7 +94,7 @@ public sealed class NotificationDispatcherTests
         var dispatcher = CreateDispatcher([FailingChannel(Error.Validation("Mail.Invalid", "Invalid"))]);
 
         var result = await dispatcher.SendAsync(
-            [new BasicNotifiable(Guid.NewGuid()), new BasicNotifiable(Guid.NewGuid())],
+            [new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid())), new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()))],
             new MultiChannelNotification());
 
         var validationError = Assert.IsType<ValidationError>(result.Error);
@@ -107,7 +107,7 @@ public sealed class NotificationDispatcherTests
         // Channels such as the EF Core one share a scoped DbContext, which does not support concurrent use.
         var channel = new ConcurrencyTrackingChannel();
         var dispatcher = CreateDispatcher([channel]);
-        var recipients = Enumerable.Range(0, 5).Select(_ => new BasicNotifiable(Guid.NewGuid())).ToList();
+        var recipients = Enumerable.Range(0, 5).Select(_ => new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()))).ToList();
 
         var result = await dispatcher.SendAsync(recipients, new MultiChannelNotification());
 
@@ -131,7 +131,7 @@ public sealed class NotificationDispatcherTests
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification(), cts.Token));
+            dispatcher.SendAsync(new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid())), new MultiChannelNotification(), cts.Token));
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class NotificationDispatcherTests
         var logger = new FakeLogger<NotificationDispatcher>();
         var dispatcher = new NotificationDispatcher([channel], logger);
 
-        var result = await dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification());
+        var result = await dispatcher.SendAsync(new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid())), new MultiChannelNotification());
 
         Assert.Equal("Notifications.Mail.UnhandledException", result.Error.Code);
         Assert.Equal(ErrorType.Failure, result.Error.Type);
@@ -153,6 +153,29 @@ public sealed class NotificationDispatcherTests
         Assert.Equal(LogLevel.Error, log.Level);
         Assert.IsType<InvalidOperationException>(log.Exception);
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task SendAsync_WhenRecipientHasNoId_ShouldThrow(string id)
+    {
+        var dispatcher = CreateDispatcher([Substitute.For<INotificationChannel>()]);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            dispatcher.SendAsync(new BasicNotifiable(new RawIdentifier(id)), new MultiChannelNotification()));
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenRecipientIdIsNull_ShouldThrow()
+    {
+        var dispatcher = CreateDispatcher([Substitute.For<INotificationChannel>()]);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            dispatcher.SendAsync(new BasicNotifiable(null!), new MultiChannelNotification()));
+    }
+
+    // A custom identifier, which unlike StringNotifiableIdentifier does not validate its value.
+    private sealed record RawIdentifier(string Value) : INotifiableIdentifier;
 
     private static NotificationDispatcher CreateDispatcher(IEnumerable<INotificationChannel> channels) =>
         new(channels, NullLogger<NotificationDispatcher>.Instance);

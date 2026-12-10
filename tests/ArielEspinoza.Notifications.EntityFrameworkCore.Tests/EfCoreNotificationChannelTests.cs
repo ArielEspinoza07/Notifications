@@ -20,7 +20,7 @@ public sealed class EfCoreNotificationChannelTests
 
         var options = Options.Create(new EfCoreNotificationOptions());
         var channel = new EfCoreNotificationChannel(store, options);
-        var recipient = new BasicNotifiable(Guid.NewGuid());
+        var recipient = new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()));
         var notification = new MultiChannelNotification(Kind: "InvoicePaid", Data: new { InvoiceId = 42 });
 
         var result = await ((INotificationChannel)channel).SendAsync(recipient, notification);
@@ -28,7 +28,7 @@ public sealed class EfCoreNotificationChannelTests
         Assert.True(result.IsSuccess);
         await store.Received(1).SaveAsync(
             Arg.Is<NotificationRecord>(r =>
-                r.RecipientId == recipient.Id &&
+                r.RecipientId == recipient.Id.Value &&
                 r.Kind == "InvoicePaid" &&
                 r.DataJson != null &&
                 r.DataJson.Contains("\"invoiceId\":42")),

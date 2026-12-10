@@ -51,5 +51,5 @@ internal sealed partial class EfCoreNotificationStore<TDbContext> : INotificatio
     }
 
     [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "Failed to persist the notification for recipient '{RecipientId}'.")]
-    private partial void LogSaveFailed(Exception exception, Guid recipientId);
+    private partial void LogSaveFailed(Exception exception, string recipientId);
 }

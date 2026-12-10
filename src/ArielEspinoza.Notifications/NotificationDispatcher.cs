@@ -48,6 +48,8 @@ public sealed partial class NotificationDispatcher : INotificationDispatcher
     {
         ArgumentNullException.ThrowIfNull(recipient);
         ArgumentNullException.ThrowIfNull(notification);
+        if (string.IsNullOrWhiteSpace(recipient.Id?.Value))
+            throw new ArgumentException("The recipient has no Id: INotifiable.Id and its Value are required.", nameof(recipient));
 
         if (_channels.Count == 0)
             return Result.Success();
@@ -111,13 +113,13 @@ public sealed partial class NotificationDispatcher : INotificationDispatcher
         }
         catch (Exception ex)
         {
-            LogChannelException(ex, channel.Name, recipient.Id);
+            LogChannelException(ex, channel.Name, recipient.Id.Value);
             return Error.Failure(
                 $"Notifications.{channel.Name}.UnhandledException",
-                $"An unexpected error occurred while sending the notification via channel '{channel.Name}' to recipient '{recipient.Id}'.");
+                $"An unexpected error occurred while sending the notification via channel '{channel.Name}' to recipient '{recipient.Id.Value}'.");
         }
     }
 
     [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "Notification channel '{Channel}' threw an exception for recipient '{RecipientId}'.")]
-    private partial void LogChannelException(Exception exception, string channel, Guid recipientId);
+    private partial void LogChannelException(Exception exception, string channel, string recipientId);
 }

@@ -61,7 +61,7 @@ internal sealed partial class SignalRBroadcaster<THub> : ISignalRBroadcaster
         return target switch
         {
             BroadcastTarget.User(var userId) =>
-                _hubContext.Clients.User(userId.ToString()).SendAsync(method, payload, ct),
+                _hubContext.Clients.User(userId.Value).SendAsync(method, payload, ct),
 
             BroadcastTarget.Group(var groupName) =>
                 _hubContext.Clients.Group(groupName).SendAsync(method, payload, ct),

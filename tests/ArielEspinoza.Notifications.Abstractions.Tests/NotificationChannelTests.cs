@@ -12,7 +12,7 @@ public sealed class NotificationChannelTests
         INotificationChannel channel = new MailChannel();
 
         var result = await channel.SendAsync(
-            new MailNotifiable(Guid.NewGuid(), new EmailAddress("user@test.com")),
+            new MailNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()), new EmailAddress("user@test.com")),
             new MailOnlyNotification("Hello", "<p>World</p>"));
 
         Assert.Equal("Mail.Handled", result.Error.Code);
@@ -24,10 +24,10 @@ public sealed class NotificationChannelTests
         INotificationChannel channel = new MailChannel();
 
         var otherRecipient = await channel.SendAsync(
-            new BasicNotifiable(Guid.NewGuid()),
+            new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid())),
             new MailOnlyNotification("Hello", "<p>World</p>"));
         var otherNotification = await channel.SendAsync(
-            new MailNotifiable(Guid.NewGuid(), new EmailAddress("user@test.com")),
+            new MailNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()), new EmailAddress("user@test.com")),
             new DatabaseOnlyNotification());
 
         Assert.True(otherRecipient.IsSuccess);

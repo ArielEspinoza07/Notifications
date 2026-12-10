@@ -41,7 +41,7 @@ dotnet add package ArielEspinoza.Notifications.SignalR
 ### 1. `ArielEspinoza.Notifications.Abstractions`
 
 #### Define a Notifiable Entity
-Implement `INotifiable` (or `IMailNotifiable` if the entity can receive emails) on your domain entity:
+Implement `INotifiable` (or `IMailNotifiable` if the entity can receive emails) on your domain entity. `INotifiable.Id` is an `INotifiableIdentifier`: wrap your key in `GuidNotifiableIdentifier`, `IntNotifiableIdentifier`, `LongNotifiableIdentifier` or `StringNotifiableIdentifier` (e.g. an ASP.NET Core Identity user id), or implement the interface for your own identifier type. Its `Value` is the text stored with database notifications and used as the SignalR user id, so for SignalR user targets it must match the user id SignalR resolves for the connection (by default the `NameIdentifier` claim).
 
 ```csharp
 using ArielEspinoza.Notifications.Abstractions;
@@ -58,6 +58,8 @@ public sealed class Customer : IMailNotifiable
         FullName = fullName;
         Email = new EmailAddress(email); // Throws ArgumentException if it is not a valid address
     }
+
+    INotifiableIdentifier INotifiable.Id => new GuidNotifiableIdentifier(Id);
 }
 ```
 
@@ -252,7 +254,7 @@ app.MapHub<NotificationHub>("/hubs/notifications");
 ```
 
 #### Supported `BroadcastTarget` Routes
-* `new BroadcastTarget.User(Guid userId)` -> `Clients.User(userId.ToString())`
+* `new BroadcastTarget.User(INotifiableIdentifier userId)` -> `Clients.User(userId.Value)`
 * `new BroadcastTarget.Group(string name)` -> `Clients.Group(name)`
 * `new BroadcastTarget.Connection(string connectionId)` -> `Clients.Client(connectionId)`
 * `new BroadcastTarget.All()` -> `Clients.All`

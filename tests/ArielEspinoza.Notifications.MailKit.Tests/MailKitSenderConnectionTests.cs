@@ -57,7 +57,7 @@ public sealed class MailKitSenderConnectionTests
         await using (var scope = provider.CreateAsyncScope())
         {
             var recipients = Enumerable.Range(0, 5)
-                .Select(i => new MailNotifiable(Guid.NewGuid(), new EmailAddress($"user{i}@test.com")))
+                .Select(i => new MailNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()), new EmailAddress($"user{i}@test.com")))
                 .ToList();
 
             var result = await scope.ServiceProvider.GetRequiredService<INotificationDispatcher>()

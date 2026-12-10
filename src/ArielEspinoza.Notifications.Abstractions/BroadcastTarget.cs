@@ -7,8 +7,12 @@ namespace ArielEspinoza.Notifications.Abstractions;
 public abstract record BroadcastTarget
 {
     /// <summary>Every connection of a user.</summary>
-    /// <param name="UserId">The user identifier, as resolved by the real-time transport (e.g. SignalR's user id).</param>
-    public sealed record User(Guid UserId) : BroadcastTarget;
+    /// <param name="UserId">
+    /// The user identifier, usually <see cref="INotifiable.Id"/>. Its <see cref="INotifiableIdentifier.Value"/> must match
+    /// the id the real-time transport resolves for the user's connections (in SignalR, <c>IUserIdProvider</c>; by
+    /// default the NameIdentifier claim).
+    /// </param>
+    public sealed record User(INotifiableIdentifier UserId) : BroadcastTarget;
 
     /// <summary>Every connection in a group.</summary>
     /// <param name="Name">The group name.</param>

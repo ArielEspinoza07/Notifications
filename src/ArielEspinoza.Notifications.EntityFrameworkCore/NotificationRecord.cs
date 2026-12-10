@@ -6,8 +6,8 @@ public class NotificationRecord
     /// <summary>The identifier; a version 7 GUID, sortable by creation time.</summary>
     public Guid Id { get; set; } = Guid.CreateVersion7();
 
-    /// <summary>The <c>INotifiable.Id</c> of the recipient.</summary>
-    public Guid RecipientId { get; set; }
+    /// <summary>The <c>INotifiable.Id.Value</c> of the recipient; at most 128 characters.</summary>
+    public string RecipientId { get; set; } = string.Empty;
 
     /// <summary>The notification type, such as <c>OrderShipped</c>.</summary>
     public string Kind { get; set; } = string.Empty;

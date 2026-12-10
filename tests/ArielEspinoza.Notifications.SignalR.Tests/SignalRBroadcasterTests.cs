@@ -25,8 +25,8 @@ public sealed class SignalRBroadcasterTests
         var connectionProxy = Substitute.For<ISingleClientProxy>();
         var allProxy = Substitute.For<IClientProxy>();
 
-        var userId = Guid.NewGuid();
-        clients.User(userId.ToString()).Returns(userProxy);
+        var userId = new GuidNotifiableIdentifier(Guid.NewGuid());
+        clients.User(userId.Value).Returns(userProxy);
         clients.Group("admins").Returns(groupProxy);
         clients.Client("conn-123").Returns(connectionProxy);
         clients.All.Returns(allProxy);

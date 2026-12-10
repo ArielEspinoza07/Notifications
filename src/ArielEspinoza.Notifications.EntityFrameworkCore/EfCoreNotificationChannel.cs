@@ -45,7 +45,7 @@ public sealed class EfCoreNotificationChannel(
 
         var record = new NotificationRecord
         {
-            RecipientId = recipient.Id,
+            RecipientId = recipient.Id.Value,
             Kind = payload.Kind,
             DataJson = payload.Data is not null
                 ? JsonSerializer.Serialize(payload.Data, _options.JsonSerializerOptions)

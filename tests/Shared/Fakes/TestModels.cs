@@ -5,9 +5,9 @@ using ArielEspinoza.Results;
 
 namespace ArielEspinoza.Notifications.Tests.Fakes;
 
-public sealed record BasicNotifiable(Guid Id) : INotifiable;
+public sealed record BasicNotifiable(INotifiableIdentifier Id) : INotifiable;
 
-public sealed record MailNotifiable(Guid Id, IEmail Email) : IMailNotifiable;
+public sealed record MailNotifiable(INotifiableIdentifier Id, IEmail Email) : IMailNotifiable;
 
 public sealed record MultiChannelNotification(
     string Subject = "Test Subject",

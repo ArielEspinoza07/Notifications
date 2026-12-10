@@ -19,7 +19,8 @@ public sealed class NotificationRecordConfiguration(string tableName = "Notifica
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.RecipientId)
-            .IsRequired();
+            .IsRequired()
+            .HasMaxLength(128);
 
         builder.Property(x => x.Kind)
             .IsRequired()

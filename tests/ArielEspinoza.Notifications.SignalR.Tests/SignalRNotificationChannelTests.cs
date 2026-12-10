@@ -21,7 +21,7 @@ public sealed class SignalRNotificationChannelTests
             .Returns(Result.Success());
 
         var channel = new SignalRNotificationChannel(broadcaster);
-        var recipient = new BasicNotifiable(Guid.NewGuid());
+        var recipient = new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()));
         var notification = new MultiChannelNotification(BroadcastTitle: "Alert!");
 
         var result = await ((INotificationChannel)channel).SendAsync(recipient, notification);
@@ -44,7 +44,7 @@ public sealed class SignalRNotificationChannelTests
             .Returns(Result.Success());
         var notification = new LazyTargetsNotification();
 
-        var result = await new SignalRNotificationChannel(broadcaster).SendAsync(new BasicNotifiable(Guid.NewGuid()), notification);
+        var result = await new SignalRNotificationChannel(broadcaster).SendAsync(new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid())), notification);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, notification.BroadcastOnCalls);
