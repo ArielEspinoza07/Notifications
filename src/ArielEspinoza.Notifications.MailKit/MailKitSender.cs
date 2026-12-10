@@ -23,7 +23,11 @@ internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKit
                 "MailKit SMTP Host and FromAddress must be configured.");
         }
 
-        using var message = CreateMimeMessage(payload);
+        var messageResult = CreateMimeMessage(payload);
+        if (messageResult.IsFailure)
+            return messageResult.Error;
+
+        using var message = messageResult.Value;
 
         try
         {
@@ -53,21 +57,31 @@ internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKit
         }
     }
 
-    private MimeMessage CreateMimeMessage(IMailNotificationPayload payload)
+    private Result<MimeMessage> CreateMimeMessage(IMailNotificationPayload payload)
     {
         var message = new MimeMessage();
 
-        message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
-        message.To.Add(MailboxAddress.Parse(payload.ToEmail.Value));
-
-        foreach (var cc in payload.Cc)
+        try
         {
-            message.Cc.Add(MailboxAddress.Parse(cc.Value));
+            message.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
+            message.To.Add(MailboxAddress.Parse(payload.ToEmail.Value));
+
+            foreach (var cc in payload.Cc)
+            {
+                message.Cc.Add(MailboxAddress.Parse(cc.Value));
+            }
+
+            foreach (var bcc in payload.Bcc)
+            {
+                message.Bcc.Add(MailboxAddress.Parse(bcc.Value));
+            }
         }
-
-        foreach (var bcc in payload.Bcc)
+        catch (ParseException ex)
         {
-            message.Bcc.Add(MailboxAddress.Parse(bcc.Value));
+            message.Dispose();
+            return Error.Validation(
+                "Notifications.MailKit.InvalidAddress",
+                $"Invalid email address in the notification to '{payload.ToEmail.Value}': {ex.Message}");
         }
 
         message.Subject = payload.Subject;
