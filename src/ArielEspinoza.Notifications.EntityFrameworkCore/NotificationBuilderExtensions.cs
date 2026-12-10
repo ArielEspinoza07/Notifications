@@ -8,7 +8,8 @@ namespace ArielEspinoza.Notifications.EntityFrameworkCore;
 public static class NotificationBuilderExtensions
 {
     /// <summary>
-    /// Registers <see cref="EfCoreNotificationChannel"/>, storing records with <typeparamref name="TDbContext"/>. The
+    /// Registers <see cref="EfCoreNotificationChannel"/>, storing records with <typeparamref name="TDbContext"/>, and
+    /// <see cref="INotificationInbox"/> to read and mark them. The
     /// context must map <see cref="NotificationRecord"/>, e.g. with
     /// <see cref="ModelBuilderExtensions.ApplyNotificationsConfiguration"/>.
     /// </summary>
@@ -34,6 +35,7 @@ public static class NotificationBuilderExtensions
         }
 
         builder.Services.TryAddScoped<INotificationStore, EfCoreNotificationStore<TDbContext>>();
+        builder.Services.TryAddScoped<INotificationInbox, EfCoreNotificationInbox<TDbContext>>();
         builder.AddChannel<EfCoreNotificationChannel>();
 
         return builder;
