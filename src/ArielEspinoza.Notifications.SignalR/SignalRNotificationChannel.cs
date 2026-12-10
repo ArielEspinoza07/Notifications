@@ -13,8 +13,7 @@ public sealed class SignalRNotificationChannel(ISignalRBroadcaster broadcaster)
         IBroadcastNotification notification,
         CancellationToken ct = default)
     {
-        var targets = notification.BroadcastOn(recipient) as IReadOnlyCollection<BroadcastTarget>
-            ?? [.. notification.BroadcastOn(recipient)];
+        IReadOnlyCollection<BroadcastTarget> targets = [.. notification.BroadcastOn(recipient)];
 
         if (targets.Count == 0)
             return Result.Success();

@@ -32,4 +32,39 @@ public sealed class SignalRNotificationChannelTests
             Arg.Is<IBroadcastNotificationPayload>(p => p.Title == "Alert!"),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task SendAsync_WhenTargetsAreLazy_ShouldCallBroadcastOnOnce()
+    {
+        var broadcaster = Substitute.For<ISignalRBroadcaster>();
+        broadcaster.BroadcastAsync(
+                Arg.Any<IEnumerable<BroadcastTarget>>(),
+                Arg.Any<IBroadcastNotificationPayload>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        var notification = new LazyTargetsNotification();
+
+        var result = await new SignalRNotificationChannel(broadcaster).SendAsync(new BasicNotifiable(Guid.NewGuid()), notification);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, notification.BroadcastOnCalls);
+    }
+
+    private sealed class LazyTargetsNotification : IBroadcastNotification
+    {
+        public int BroadcastOnCalls { get; private set; }
+
+        public IEnumerable<BroadcastTarget> BroadcastOn(INotifiable recipient)
+        {
+            BroadcastOnCalls++;
+            return Targets(recipient);
+        }
+
+        public IBroadcastNotificationPayload ToBroadcast(INotifiable recipient) => new BroadcastNotificationPayload("Title");
+
+        private static IEnumerable<BroadcastTarget> Targets(INotifiable recipient)
+        {
+            yield return new BroadcastTarget.User(recipient.Id);
+        }
+    }
 }
