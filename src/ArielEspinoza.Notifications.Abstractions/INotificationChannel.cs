@@ -23,7 +23,7 @@ public interface INotificationChannel<in TNotification> : INotificationChannel
             : Task.FromResult(Result.Success());
 }
 
-public interface INotificationChannel<in TNotification, in TRecipient> : INotificationChannel<TNotification>
+public interface INotificationChannel<in TNotification, in TRecipient> : INotificationChannel
     where TNotification : INotification
     where TRecipient : INotifiable
 {

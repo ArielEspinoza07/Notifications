@@ -19,9 +19,4 @@ public sealed class MailKitNotificationChannel(IMailKitSender sender)
             ? payloadResult.Error
             : await sender.SendAsync(payloadResult.Value, ct);
     }
-
-    public Task<Result> SendAsync(INotifiable recipient, IMailNotification notification, CancellationToken ct = default)
-    {
-        throw new NotImplementedException();
-    }
 }
