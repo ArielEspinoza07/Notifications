@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>ArielEspinoza.Notifications.Abstractions</PackageId>
+    <Description>Core abstractions, interfaces, and contracts for the ArielEspinoza.Notifications multichannel system.</Description>
+    <PackageTags>notifications;abstractions;contracts;ddd;clean-architecture;dotnet</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ArielEspinoza.Results" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>ArielEspinoza.Notifications.SignalR</PackageId>
+    <Description>Real-time broadcast notification channel using ASP.NET Core SignalR for ArielEspinoza.Notifications.</Description>
+    <PackageTags>notifications;signalr;realtime;websockets;broadcast;dotnet</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\ArielEspinoza.Notifications\ArielEspinoza.Notifications.csproj" />
+  </ItemGroup>
+</Project>

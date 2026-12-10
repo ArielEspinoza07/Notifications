@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  
+  <PropertyGroup>
+    <PackageId>ArielEspinoza.Notifications.Mailkit</PackageId>
+    <Description>MailKit SMTP email channel implementation for ArielEspinoza.Notifications.</Description>
+    <PackageTags>notifications;mailkit;smtp;email;dotnet</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <ProjectReference Include="..\ArielEspinoza.Notifications\ArielEspinoza.Notifications.csproj" />
+  </ItemGroup>
+</Project>

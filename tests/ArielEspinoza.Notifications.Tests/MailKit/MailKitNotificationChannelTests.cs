@@ -1,0 +1,45 @@
+﻿using ArielEspinoza.Notifications.Abstractions;
+using ArielEspinoza.Notifications.Abstractions.Payloads;
+using ArielEspinoza.Notifications.MailKit;
+using ArielEspinoza.Notifications.Tests.Fakes;
+using ArielEspinoza.Results;
+
+using NSubstitute;
+
+namespace ArielEspinoza.Notifications.Tests.MailKit;
+
+public sealed class MailKitNotificationChannelTests
+{
+    [Fact]
+    public async Task SendAsync_WithValidMailNotificationAndRecipient_ShouldInvokeSender()
+    {
+        var sender = Substitute.For<IMailKitSender>();
+        sender.SendAsync(Arg.Any<IMailNotificationPayload>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var channel = new MailKitNotificationChannel(sender);
+        var recipient = new MailNotifiable(Guid.NewGuid(), (EmailAddress)"user@test.com");
+        var notification = new MailOnlyNotification("Hello", "<p>World</p>");
+
+        var result = await ((INotificationChannel)channel).SendAsync(recipient, notification);
+
+        Assert.True(result.IsSuccess);
+        await sender.Received(1).SendAsync(
+            Arg.Is<IMailNotificationPayload>(p => p.ToEmail.Value == "user@test.com" && p.Subject == "Hello"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SendAsync_WhenRecipientIsNotMailNotifiable_ShouldSkipAndReturnSuccess()
+    {
+        var sender = Substitute.For<IMailKitSender>();
+        var channel = new MailKitNotificationChannel(sender);
+        var recipient = new BasicNotifiable(Guid.NewGuid());
+        var notification = new MailOnlyNotification("Hello", "<p>World</p>");
+
+        var result = await ((INotificationChannel)channel).SendAsync(recipient, notification);
+
+        Assert.True(result.IsSuccess);
+        await sender.DidNotReceive().SendAsync(Arg.Any<IMailNotificationPayload>(), Arg.Any<CancellationToken>());
+    }
+}

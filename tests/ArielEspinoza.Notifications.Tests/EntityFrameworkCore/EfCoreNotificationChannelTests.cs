@@ -1,0 +1,37 @@
+﻿using ArielEspinoza.Notifications.Abstractions;
+using ArielEspinoza.Notifications.EntityFrameworkCore;
+using ArielEspinoza.Notifications.Tests.Fakes;
+using ArielEspinoza.Results;
+
+using Microsoft.Extensions.Options;
+
+using NSubstitute;
+
+namespace ArielEspinoza.Notifications.Tests.EntityFrameworkCore;
+
+public sealed class EfCoreNotificationChannelTests
+{
+    [Fact]
+    public async Task SendAsync_WithDatabaseNotification_ShouldSerializeDataAndSaveRecord()
+    {
+        var store = Substitute.For<INotificationStore>();
+        store.SaveASync(Arg.Any<NotificationRecord>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+
+        var options = Options.Create(new EfCoreNotificationOptions());
+        var channel = new EfCoreNotificationChannel(store, options);
+        var recipient = new BasicNotifiable(Guid.NewGuid());
+        var notification = new MultiChannelNotification(Kind: "InvoicePaid", Data: new { InvoiceId = 42 });
+
+        var result = await ((INotificationChannel)channel).SendAsync(recipient, notification);
+
+        Assert.True(result.IsSuccess);
+        await store.Received(1).SaveASync(
+            Arg.Is<NotificationRecord>(r =>
+                r.RecipientId == recipient.Id &&
+                r.Kind == "InvoicePaid" &&
+                r.DataJson != null &&
+                r.DataJson.Contains("\"invoiceId\":42")),
+            Arg.Any<CancellationToken>());
+    }
+}
