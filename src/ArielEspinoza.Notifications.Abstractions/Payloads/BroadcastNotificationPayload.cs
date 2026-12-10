@@ -1,9 +1,6 @@
-﻿namespace ArielEspinoza.Notifications.Abstractions.Payloads;
+namespace ArielEspinoza.Notifications.Abstractions.Payloads;
 
-public sealed record BroadcastNotificationPayload(
-    string Title,
-    string? Body = null,
-    DateTimeOffset? OccurredAt = null) : IBroadcastNotificationPayload
+public sealed record BroadcastNotificationPayload(string Title, string? Body = null) : IBroadcastNotificationPayload
 {
-    DateTimeOffset IBroadcastNotificationPayload.OccurredAt => OccurredAt ?? DateTimeOffset.UtcNow;
+    public DateTimeOffset OccurredAt { get; init; } = DateTimeOffset.UtcNow;
 }
