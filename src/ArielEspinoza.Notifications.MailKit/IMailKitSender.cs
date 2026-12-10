@@ -13,8 +13,8 @@ public interface IMailKitSender
     /// <param name="payload">The email.</param>
     /// <param name="ct">Cancels the operation.</param>
     /// <returns>
-    /// A success, or an error: <c>Notifications.MailKit.InvalidConfiguration</c> or
-    /// <c>Notifications.MailKit.InvalidAddress</c> (validation), <c>Notifications.MailKit.SendFailed</c> (failure).
+    /// A success, a <c>Notifications.MailKit.InvalidAddress</c> validation error, or a
+    /// <c>Notifications.MailKit.SendFailed</c> failure, logged with its exception.
     /// </returns>
     Task<Result> SendAsync(IMailNotificationPayload payload, CancellationToken ct = default);
 }

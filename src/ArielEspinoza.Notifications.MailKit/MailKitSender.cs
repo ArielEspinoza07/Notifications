@@ -4,6 +4,8 @@ using ArielEspinoza.Results;
 using MailKit;
 using MailKit.Net.Smtp;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 using MimeKit;
@@ -12,23 +14,24 @@ namespace ArielEspinoza.Notifications.MailKit;
 
 // Scoped: one SMTP connection is opened on the first send, reused for the rest of the scope and closed when the
 // scope is disposed.
-internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKitSender, IDisposable, IAsyncDisposable
+internal sealed partial class MailKitSender : IMailKitSender, IDisposable, IAsyncDisposable
 {
-    private readonly MailKitOptions _options = options.Value;
+    private readonly MailKitOptions _options;
+    private readonly ILogger _logger;
 
     // SmtpClient is not thread-safe: concurrent sends in the same scope wait for each other.
     private readonly SemaphoreSlim _lock = new(1, 1);
     private SmtpClient? _client;
 
+    // Options are validated when built (see NotificationBuilderExtensions.AddMailKit), so Host and FromAddress are set.
+    public MailKitSender(IOptions<MailKitOptions> options, ILogger<MailKitSender>? logger = null)
+    {
+        _options = options.Value;
+        _logger = logger ?? NullLogger<MailKitSender>.Instance;
+    }
+
     public async Task<Result> SendAsync(IMailNotificationPayload payload, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(_options.Host) || string.IsNullOrWhiteSpace(_options.FromAddress))
-        {
-            return Error.Validation(
-                "Notifications.MailKit.InvalidConfiguration",
-                "MailKit SMTP Host and FromAddress must be configured.");
-        }
-
         var messageResult = CreateMimeMessage(payload);
         if (messageResult.IsFailure)
             return messageResult.Error;
@@ -46,6 +49,7 @@ internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKit
             catch (Exception ex) when (reused && IsBrokenConnection(ex) && !ct.IsCancellationRequested)
             {
                 // Servers close idle connections: retry once on a new connection.
+                LogReconnecting(ex, _options.Host);
                 ResetClient();
                 await SendWithClientAsync(message, ct);
             }
@@ -61,9 +65,10 @@ internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKit
         {
             // The connection state is unknown after a failure: the next send opens a new one.
             ResetClient();
+            LogSendFailed(ex, _options.Host, _options.Port);
             return Error.Failure(
                 "Notifications.MailKit.SendFailed",
-                $"Failed to send email to '{payload.ToEmail.Value}': {ex.Message}");
+                $"Failed to send the email to '{payload.ToEmail.Value}'.");
         }
         finally
         {
@@ -145,6 +150,12 @@ internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKit
         _client = null;
     }
 
+    [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "Failed to send an email through SMTP server {Host}:{Port}.")]
+    private partial void LogSendFailed(Exception exception, string host, int port);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Debug, Message = "The SMTP connection to {Host} was closed; reconnecting.")]
+    private partial void LogReconnecting(Exception exception, string host);
+
     // Errors of a connection the server closed, as opposed to commands it rejected (SmtpCommandException).
     private static bool IsBrokenConnection(Exception ex) =>
         ex is IOException or ServiceNotConnectedException or SmtpProtocolException;
@@ -173,7 +184,7 @@ internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKit
             message.Dispose();
             return Error.Validation(
                 "Notifications.MailKit.InvalidAddress",
-                $"Invalid email address in the notification to '{payload.ToEmail.Value}': {ex.Message}");
+                $"The email to '{payload.ToEmail.Value}' has an invalid address: {ex.Message}");
         }
 
         message.Subject = payload.Subject;
