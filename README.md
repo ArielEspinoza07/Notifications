@@ -132,6 +132,7 @@ Inject `INotificationDispatcher` into your application services or endpoints. A 
 - The channels of a recipient run concurrently. With several recipients, recipients are sent one at a time, because channels may share scoped services, such as a `DbContext`, that do not support concurrent use.
 - If every failure is a validation error, they are aggregated into a `ValidationError`. Otherwise the first failure that is not a validation error is returned, so an SMTP outage is not reported as a validation error.
 - An exception thrown by a channel becomes a `Notifications.{Channel}.UnhandledException` failure. Cancellation is not a failure: `OperationCanceledException` propagates.
+- Exceptions are logged through `ILogger` when logging is registered, as in any ASP.NET Core or hosted app. Error messages never include exception messages, which may expose connection strings, hosts or SQL to API clients.
 - Each channel is registered once: calling `AddMailKit`, `AddSignalR`, `AddEntityFrameworkCore` or `AddChannel` again does not duplicate it.
 
 ```csharp
@@ -181,6 +182,8 @@ builder.Services
         options.FromAddress = "noreply@example.com";
     });
 ```
+
+The options are validated when the app starts: a missing `Host`, an invalid `FromAddress` or a port outside 1-65535 stops the app with an `OptionsValidationException` instead of failing on the first email.
 
 The sender is scoped and keeps one SMTP connection per scope (an HTTP request, a background job): sending to many recipients authenticates once instead of once per email. If the server closed an idle connection, it reconnects once; the connection is closed when the scope is disposed.
 
