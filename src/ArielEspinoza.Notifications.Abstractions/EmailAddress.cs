@@ -1,9 +1,21 @@
-﻿namespace ArielEspinoza.Notifications.Abstractions;
+﻿using System.Net.Mail;
 
-public readonly record struct EmailAddress(string Value) : IEmail
+namespace ArielEspinoza.Notifications.Abstractions;
+
+public sealed record EmailAddress : IEmail
 {
-    public static implicit operator EmailAddress(string value) => new(value);
-    public static implicit operator string(EmailAddress email) => email.Value;
+    public EmailAddress(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+
+        // Only a bare address: no display name ("Name <a@b.com>") and no surrounding whitespace.
+        if (!MailAddress.TryCreate(value, out var address) || address.Address != value)
+            throw new ArgumentException($"'{value}' is not a valid email address.", nameof(value));
+
+        Value = value;
+    }
+
+    public string Value { get; }
 
     public override string ToString() => Value;
 }

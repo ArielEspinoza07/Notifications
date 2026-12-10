@@ -8,9 +8,9 @@ public sealed class EmailMessageBuilderTests
     [Fact]
     public void Build_WithValidData_ShouldReturnSuccessPayload()
     {
-        EmailAddress to = "to@example.com";
-        EmailAddress cc = "cc@example.com";
-        EmailAddress bcc = "bcc@example.com";
+        var to = new EmailAddress("to@example.com");
+        var cc = new EmailAddress("cc@example.com");
+        var bcc = new EmailAddress("bcc@example.com");
 
         var result = EmailMessage.ToRecipient(to)
             .WithSubject("  Welcome  ")
@@ -30,7 +30,7 @@ public sealed class EmailMessageBuilderTests
     [Fact]
     public void Build_WithEmptySubject_ShouldReturnValidationError()
     {
-        var result = EmailMessage.ToRecipient((EmailAddress)"to@example.com")
+        var result = EmailMessage.ToRecipient(new EmailAddress("to@example.com"))
             .WithSubject("   ")
             .WithHtmlBody("<p>Body</p>")
             .Build();
@@ -42,7 +42,7 @@ public sealed class EmailMessageBuilderTests
     [Fact]
     public void Build_WithEmptyBody_ShouldReturnValidationError()
     {
-        var result = EmailMessage.ToRecipient((EmailAddress)"to@example.com")
+        var result = EmailMessage.ToRecipient(new EmailAddress("to@example.com"))
             .WithSubject("Subject")
             .Build();
 

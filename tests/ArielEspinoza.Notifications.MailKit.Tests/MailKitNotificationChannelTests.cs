@@ -18,7 +18,7 @@ public sealed class MailKitNotificationChannelTests
             .Returns(Result.Success());
 
         var channel = new MailKitNotificationChannel(sender);
-        var recipient = new MailNotifiable(Guid.NewGuid(), (EmailAddress)"user@test.com");
+        var recipient = new MailNotifiable(Guid.NewGuid(), new EmailAddress("user@test.com"));
         var notification = new MailOnlyNotification("Hello", "<p>World</p>");
 
         var result = await ((INotificationChannel)channel).SendAsync(recipient, notification);
