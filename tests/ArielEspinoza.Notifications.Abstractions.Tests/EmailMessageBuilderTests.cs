@@ -49,4 +49,15 @@ public sealed class EmailMessageBuilderTests
         Assert.True(result.IsFailure);
         Assert.Equal("EmailMessage.EmptyBody", result.Error.Code);
     }
+
+    [Fact]
+    public void WithHtmlTemplate_ShouldRenderTheTemplateAsTheBody()
+    {
+        var result = EmailMessage.ToRecipient(new EmailAddress("to@example.com"))
+            .WithSubject("Subject")
+            .WithHtmlTemplate("<p>Hi {{Name}}</p>", tpl => tpl.WithVariable("Name", "<b>Ana</b>"))
+            .Build();
+
+        Assert.Equal("<p>Hi &lt;b&gt;Ana&lt;/b&gt;</p>", result.Value.HtmlBody);
+    }
 }

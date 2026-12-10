@@ -86,7 +86,7 @@ public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumbe
     {
         return EmailMessage.ToRecipient(recipient.Email)
             .WithSubject($"Order #{OrderId} has shipped!")
-            .WithRawTemplate(
+            .WithHtmlTemplate(
                 "<h1>Hello {{CustomerName}}</h1><p>Tracking: <strong>{{Tracking}}</strong></p>",
                 tpl => tpl
                     .WithVariable("CustomerName", "Jane Doe") // Automatically HTML-encoded (XSS-safe)
@@ -119,13 +119,17 @@ public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumbe
 }
 ```
 
-#### File-Based HTML Templates (`EmailTemplateBuilder`)
-You can load `.html` files from disk and safely inject both escaped variables and trusted HTML fragments:
+#### HTML Templates (`EmailTemplateBuilder`)
+`WithHtmlTemplate` takes the template HTML, not a file path, and safely injects both escaped variables and trusted HTML fragments. `ToMail` runs once per recipient, so load the template once (at startup, from an embedded resource or a cache) instead of reading the file for every email:
 
 ```csharp
+// Once, e.g. at startup
+var statementTemplate = await File.ReadAllTextAsync("Templates/statement.html");
+
+// For each email
 var result = EmailMessage.ToRecipient(new EmailAddress("customer@example.com"))
     .WithSubject("Monthly Statement")
-    .WithTemplate("Templates/statement.html", tpl => tpl
+    .WithHtmlTemplate(statementTemplate, tpl => tpl
         .WithVariable("UserName", userInputName)          // Escaped via WebUtility.HtmlEncode
         .WithRawHtml("ItemsTable", renderedHtmlTable))    // Injected as raw HTML
     .AddCc(new EmailAddress("audit@example.com"))

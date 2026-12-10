@@ -69,36 +69,21 @@ public sealed record EmailMessage : IMailNotificationPayload
             return this;
         }
 
-        /// <summary>Sets the body from an HTML template file, filled with <see cref="EmailTemplateBuilder"/>.</summary>
-        /// <param name="templatePath">Path of the template file, read synchronously.</param>
+        /// <summary>Sets the body from an HTML template, filled with <see cref="EmailTemplateBuilder"/>.</summary>
+        /// <remarks>
+        /// The template is the HTML itself, not a file path: load it once, e.g. at startup or from an embedded resource,
+        /// and reuse it for every email, since <see cref="IMailNotification.ToMail"/> runs once per recipient.
+        /// </remarks>
+        /// <param name="templateHtml">The template HTML, with <c>{{Key}}</c> placeholders.</param>
         /// <param name="configure">Sets the template placeholders.</param>
         /// <returns>This builder, for chaining.</returns>
-        /// <exception cref="ArgumentException"><paramref name="templatePath"/> is null, empty or whitespace.</exception>
-        /// <exception cref="ArgumentNullException"><paramref name="configure"/> is <see langword="null"/>.</exception>
-        /// <exception cref="IOException">The template file cannot be read.</exception>
-        public EmailMessageBuilder WithTemplate(string templatePath, Action<EmailTemplateBuilder> configure)
+        /// <exception cref="ArgumentNullException"><paramref name="templateHtml"/> or <paramref name="configure"/> is <see langword="null"/>.</exception>
+        public EmailMessageBuilder WithHtmlTemplate(string templateHtml, Action<EmailTemplateBuilder> configure)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(templatePath);
+            ArgumentNullException.ThrowIfNull(templateHtml);
             ArgumentNullException.ThrowIfNull(configure);
 
-            var rawHtml = File.ReadAllText(templatePath);
-            var templateBuilder = new EmailTemplateBuilder(rawHtml);
-            configure(templateBuilder);
-            _htmlBody = templateBuilder.Render();
-            return this;
-        }
-
-        /// <summary>Sets the body from an HTML template string, filled with <see cref="EmailTemplateBuilder"/>.</summary>
-        /// <param name="rawHtml">The template HTML.</param>
-        /// <param name="configure">Sets the template placeholders.</param>
-        /// <returns>This builder, for chaining.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="rawHtml"/> or <paramref name="configure"/> is <see langword="null"/>.</exception>
-        public EmailMessageBuilder WithRawTemplate(string rawHtml, Action<EmailTemplateBuilder> configure)
-        {
-            ArgumentNullException.ThrowIfNull(rawHtml);
-            ArgumentNullException.ThrowIfNull(configure);
-
-            var templateBuilder = new EmailTemplateBuilder(rawHtml);
+            var templateBuilder = new EmailTemplateBuilder(templateHtml);
             configure(templateBuilder);
             _htmlBody = templateBuilder.Render();
             return this;
