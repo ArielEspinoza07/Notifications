@@ -3,10 +3,27 @@ using ArielEspinoza.Results;
 
 namespace ArielEspinoza.Notifications;
 
+/// <summary>
+/// Sends notifications through every registered channel. A failing channel does not stop the others.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The channels of a recipient run concurrently. Several recipients are sent one at a time, because channels may share
+/// scoped services, such as a <c>DbContext</c>, that do not support concurrent use.
+/// </para>
+/// <para>
+/// When every failure is a validation error they are aggregated into a <see cref="ValidationError"/>; otherwise the first
+/// failure that is not a validation error is returned. An exception thrown by a channel becomes a
+/// <c>Notifications.{Channel}.UnhandledException</c> failure; cancellation propagates as
+/// <see cref="OperationCanceledException"/>.
+/// </para>
+/// </remarks>
+/// <param name="channels">The registered channels.</param>
 public sealed class NotificationDispatcher(IEnumerable<INotificationChannel> channels) : INotificationDispatcher
 {
     private readonly IReadOnlyList<INotificationChannel> _channels = [.. channels];
 
+    /// <inheritdoc/>
     public async Task<Result> SendAsync(
         INotifiable recipient,
         INotification notification,
@@ -24,6 +41,7 @@ public sealed class NotificationDispatcher(IEnumerable<INotificationChannel> cha
         return Combine(results);
     }
 
+    /// <inheritdoc/>
     public async Task<Result> SendAsync(
         IEnumerable<INotifiable> recipients,
         INotification notification,

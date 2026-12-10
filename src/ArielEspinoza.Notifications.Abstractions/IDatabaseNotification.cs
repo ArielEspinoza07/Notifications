@@ -1,8 +1,12 @@
-﻿using ArielEspinoza.Notifications.Abstractions.Payloads;
+using ArielEspinoza.Notifications.Abstractions.Payloads;
 
 namespace ArielEspinoza.Notifications.Abstractions;
 
+/// <summary>A notification stored in a database, e.g. for an in-app notification list.</summary>
 public interface IDatabaseNotification : INotification
 {
+    /// <summary>Builds the record stored for a recipient.</summary>
+    /// <param name="recipient">The recipient.</param>
+    /// <returns>The stored data.</returns>
     IDatabaseNotificationPayload ToDatabase(INotifiable recipient);
 }

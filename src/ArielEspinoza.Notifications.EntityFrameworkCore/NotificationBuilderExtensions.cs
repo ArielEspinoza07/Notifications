@@ -1,11 +1,22 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArielEspinoza.Notifications.EntityFrameworkCore;
 
+/// <summary>Registers the EF Core notification channel.</summary>
 public static class NotificationBuilderExtensions
 {
+    /// <summary>
+    /// Registers <see cref="EfCoreNotificationChannel"/>, storing records with <typeparamref name="TDbContext"/>. The
+    /// context must map <see cref="NotificationRecord"/>, e.g. with
+    /// <see cref="ModelBuilderExtensions.ApplyNotificationsConfiguration"/>.
+    /// </summary>
+    /// <typeparam name="TDbContext">The application's <c>DbContext</c>, registered separately.</typeparam>
+    /// <param name="builder">The notification builder.</param>
+    /// <param name="configureOptions">Configures the channel; optional.</param>
+    /// <returns>The same <paramref name="builder"/>, for chaining.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="builder"/> is <see langword="null"/>.</exception>
     public static NotificationBuilder AddEntityFrameworkCore<TDbContext>(
         this NotificationBuilder builder,
         Action<EfCoreNotificationOptions>? configureOptions = null)

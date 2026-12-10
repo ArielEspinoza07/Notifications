@@ -1,13 +1,24 @@
-﻿using ArielEspinoza.Notifications.Abstractions;
+using ArielEspinoza.Notifications.Abstractions;
 using ArielEspinoza.Results;
 
 namespace ArielEspinoza.Notifications.SignalR;
 
+/// <summary>
+/// Pushes <see cref="IBroadcastNotification"/> notifications to SignalR clients. Registered by
+/// <see cref="NotificationBuilderExtensions.AddSignalR{THub}"/>.
+/// </summary>
+/// <param name="broadcaster">Pushes the messages.</param>
 public sealed class SignalRNotificationChannel(ISignalRBroadcaster broadcaster)
     : INotificationChannel<IBroadcastNotification>
 {
+    /// <inheritdoc/>
     public string Name => "SignalR";
 
+    /// <summary>Pushes the notification to its targets; without targets nothing is sent.</summary>
+    /// <param name="recipient">The recipient.</param>
+    /// <param name="notification">The notification.</param>
+    /// <param name="ct">Cancels the operation.</param>
+    /// <returns>A success, or the broadcaster failure.</returns>
     public async Task<Result> SendAsync(
         INotifiable recipient,
         IBroadcastNotification notification,
