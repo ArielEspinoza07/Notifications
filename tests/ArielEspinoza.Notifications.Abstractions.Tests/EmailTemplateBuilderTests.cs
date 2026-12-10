@@ -27,4 +27,23 @@ public sealed class EmailTemplateBuilderTests
 
         Assert.Equal("<div><strong>Bold Text</strong></div>", result);
     }
+
+    [Fact]
+    public void Render_WhenAValueContainsAnotherToken_ShouldNotReplaceIt()
+    {
+        var html = new EmailTemplateBuilder("<p>Hi {{Name}}</p>{{Button}}")
+            .WithVariable("Name", "{{Button}}")
+            .WithRawHtml("Button", "<a href=\"https://example.com\">Pay</a>")
+            .Render();
+
+        Assert.Equal("<p>Hi {{Button}}</p><a href=\"https://example.com\">Pay</a>", html);
+    }
+
+    [Fact]
+    public void Render_WithUnknownToken_ShouldKeepIt()
+    {
+        var html = new EmailTemplateBuilder("<p>{{Missing}} {{Name}}</p>").WithVariable("Name", "Ana").Render();
+
+        Assert.Equal("<p>{{Missing}} Ana</p>", html);
+    }
 }

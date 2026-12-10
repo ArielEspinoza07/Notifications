@@ -1,9 +1,9 @@
 ﻿using System.Net;
-using System.Text;
+using System.Text.RegularExpressions;
 
 namespace ArielEspinoza.Notifications.Abstractions.Builders;
 
-public sealed class EmailTemplateBuilder(string rawHtmlTemplate)
+public sealed partial class EmailTemplateBuilder(string rawHtmlTemplate)
 {
     private readonly Dictionary<string, string> _tokens = [];
 
@@ -21,15 +21,12 @@ public sealed class EmailTemplateBuilder(string rawHtmlTemplate)
         return this;
     }
 
-    public string Render()
-    {
-        var sb = new StringBuilder(rawHtmlTemplate);
+    // Single pass over the template: a value that contains {{token}} is not replaced again.
+    public string Render() =>
+        TokenPattern().Replace(
+            rawHtmlTemplate,
+            match => _tokens.TryGetValue(match.Groups[1].Value, out var value) ? value ?? string.Empty : match.Value);
 
-        foreach (var (key, value) in _tokens)
-        {
-            sb.Replace($"{{{{{key}}}}}", value);
-        }
-
-        return sb.ToString();
-    }
+    [GeneratedRegex(@"\{\{([^{}]+)\}\}")]
+    private static partial Regex TokenPattern();
 }
