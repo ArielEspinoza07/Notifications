@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>ArielEspinoza.Notifications</PackageId>
-    <Description>Core notifications distpacher and Dependency Injection extensions for ArielEspinoza.Notifications.</Description>
+    <Description>Core notification dispatcher and dependency injection extensions for ArielEspinoza.Notifications.</Description>
     <PackageTags>notifications;multichannel;dispatcher;dependency-injection;dotnet</PackageTags>
   </PropertyGroup>
 

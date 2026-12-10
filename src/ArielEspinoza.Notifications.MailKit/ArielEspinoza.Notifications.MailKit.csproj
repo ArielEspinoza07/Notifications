@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   
   <PropertyGroup>
-    <PackageId>ArielEspinoza.Notifications.Mailkit</PackageId>
+    <PackageId>ArielEspinoza.Notifications.MailKit</PackageId>
     <Description>MailKit SMTP email channel implementation for ArielEspinoza.Notifications.</Description>
     <PackageTags>notifications;mailkit;smtp;email;dotnet</PackageTags>
   </PropertyGroup>

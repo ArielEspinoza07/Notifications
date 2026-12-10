@@ -3,7 +3,7 @@
   <PropertyGroup>
     <PackageId>ArielEspinoza.Notifications.EntityFrameworkCore</PackageId>
     <Description>Entity Framework Core database persistence channel for ArielEspinoza.Notifications.</Description>
-    <PackageTags>notifications;efcor;entity-framework-core;database;persistence;dotnet</PackageTags>
+    <PackageTags>notifications;efcore;entity-framework-core;database;persistence;dotnet</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
