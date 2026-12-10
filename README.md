@@ -132,9 +132,13 @@ var result = EmailMessage.ToRecipient(new EmailAddress("customer@example.com"))
     .WithHtmlTemplate(statementTemplate, tpl => tpl
         .WithVariable("UserName", userInputName)          // Escaped via WebUtility.HtmlEncode
         .WithRawHtml("ItemsTable", renderedHtmlTable))    // Injected as raw HTML
+    .WithTextBody($"Hello {userInputName}, your statement is ready.") // Plain-text alternative
     .AddCc(new EmailAddress("audit@example.com"))
+    .AddReplyTo(new EmailAddress("billing@example.com")) // Replies go to billing, not the sender
     .Build();
 ```
+
+`WithTextBody` adds a plain-text alternative for clients that do not render HTML; spam filters tend to favor emails that include one. `AddReplyTo` sends replies to another mailbox instead of the sender.
 
 ---
 

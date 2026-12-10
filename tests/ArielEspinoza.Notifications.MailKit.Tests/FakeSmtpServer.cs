@@ -10,6 +10,7 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly ConcurrentBag<TcpClient> _clients = [];
+    private readonly ConcurrentQueue<string> _received = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _acceptLoop;
     private int _connections;
@@ -26,6 +27,9 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
     public int Connections => Volatile.Read(ref _connections);
     public int Messages => Volatile.Read(ref _messages);
     public int Quits => Volatile.Read(ref _quits);
+
+    // The raw MIME of each message received, in order.
+    public IReadOnlyList<string> ReceivedMessages => [.. _received];
 
     public MailKitOptions Options() => new()
     {
@@ -81,10 +85,11 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
                         break;
                     case "DATA":
                         await writer.WriteLineAsync("354 End data with <CR><LF>.<CR><LF>");
+                        var mime = new StringBuilder();
                         while (await reader.ReadLineAsync() is { } data && data != ".")
-                        {
-                        }
+                            mime.AppendLine(data);
 
+                        _received.Enqueue(mime.ToString());
                         Interlocked.Increment(ref _messages);
                         await writer.WriteLineAsync("250 OK");
                         break;

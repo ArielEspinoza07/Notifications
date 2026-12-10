@@ -18,23 +18,33 @@ public sealed record EmailMessage : IMailNotificationPayload
     public string HtmlBody { get; }
 
     /// <inheritdoc/>
+    public string? TextBody { get; }
+
+    /// <inheritdoc/>
     public IReadOnlyList<IEmail> Cc { get; }
 
     /// <inheritdoc/>
     public IReadOnlyList<IEmail> Bcc { get; }
 
+    /// <inheritdoc/>
+    public IReadOnlyList<IEmail> ReplyTo { get; }
+
     private EmailMessage(
         IEmail toEmail,
         string subject,
         string htmlBody,
+        string? textBody,
         IReadOnlyList<IEmail> cc,
-        IReadOnlyList<IEmail> bcc)
+        IReadOnlyList<IEmail> bcc,
+        IReadOnlyList<IEmail> replyTo)
     {
         ToEmail = toEmail;
         Subject = subject;
         HtmlBody = htmlBody;
+        TextBody = textBody;
         Cc = cc;
         Bcc = bcc;
+        ReplyTo = replyTo;
     }
 
     /// <summary>Starts building an email.</summary>
@@ -48,8 +58,10 @@ public sealed record EmailMessage : IMailNotificationPayload
     {
         private string _subject = string.Empty;
         private string _htmlBody = string.Empty;
+        private string? _textBody;
         private readonly List<IEmail> _cc = [];
         private readonly List<IEmail> _bcc = [];
+        private readonly List<IEmail> _replyTo = [];
 
         /// <summary>Sets the subject; surrounding whitespace is trimmed.</summary>
         /// <param name="subject">The subject.</param>
@@ -66,6 +78,18 @@ public sealed record EmailMessage : IMailNotificationPayload
         public EmailMessageBuilder WithHtmlBody(string htmlBody)
         {
             _htmlBody = htmlBody;
+            return this;
+        }
+
+        /// <summary>
+        /// Sets a plain-text alternative to the HTML body, shown by clients that do not render HTML. Optional, but spam
+        /// filters tend to favor emails that include it.
+        /// </summary>
+        /// <param name="textBody">The plain-text body.</param>
+        /// <returns>This builder, for chaining.</returns>
+        public EmailMessageBuilder WithTextBody(string textBody)
+        {
+            _textBody = textBody;
             return this;
         }
 
@@ -107,6 +131,15 @@ public sealed record EmailMessage : IMailNotificationPayload
             return this;
         }
 
+        /// <summary>Adds an address replies go to instead of the sender, e.g. a support mailbox.</summary>
+        /// <param name="replyTo">The address.</param>
+        /// <returns>This builder, for chaining.</returns>
+        public EmailMessageBuilder AddReplyTo(IEmail replyTo)
+        {
+            _replyTo.Add(replyTo);
+            return this;
+        }
+
         /// <summary>Validates and builds the email.</summary>
         /// <returns>
         /// The email, or a validation error: <c>EmailMessage.EmptySubject</c> or <c>EmailMessage.EmptyBody</c>.
@@ -127,8 +160,10 @@ public sealed record EmailMessage : IMailNotificationPayload
                 to,
                 _subject.Trim(),
                 _htmlBody,
+                string.IsNullOrWhiteSpace(_textBody) ? null : _textBody,
                 _cc.AsReadOnly(),
-                _bcc.AsReadOnly());
+                _bcc.AsReadOnly(),
+                _replyTo.AsReadOnly());
         }
     }
 }

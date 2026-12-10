@@ -1,5 +1,6 @@
 ﻿using ArielEspinoza.Notifications.Abstractions;
 using ArielEspinoza.Notifications.Abstractions.Builders;
+using ArielEspinoza.Notifications.Abstractions.Payloads;
 
 namespace ArielEspinoza.Notifications.Abstractions.Tests;
 
@@ -59,5 +60,42 @@ public sealed class EmailMessageBuilderTests
             .Build();
 
         Assert.Equal("<p>Hi &lt;b&gt;Ana&lt;/b&gt;</p>", result.Value.HtmlBody);
+    }
+
+    [Fact]
+    public void Build_WithTextBodyAndReplyTo_ShouldIncludeThem()
+    {
+        var support = new EmailAddress("support@example.com");
+
+        var result = EmailMessage.ToRecipient(new EmailAddress("to@example.com"))
+            .WithSubject("Subject")
+            .WithHtmlBody("<p>Body</p>")
+            .WithTextBody("Body")
+            .AddReplyTo(support)
+            .Build();
+
+        Assert.Equal("Body", result.Value.TextBody);
+        Assert.Single(result.Value.ReplyTo, support);
+    }
+
+    [Fact]
+    public void Build_WithoutTextBodyOrReplyTo_ShouldLeaveThemEmpty()
+    {
+        var result = EmailMessage.ToRecipient(new EmailAddress("to@example.com"))
+            .WithSubject("Subject")
+            .WithHtmlBody("<p>Body</p>")
+            .Build();
+
+        Assert.Null(result.Value.TextBody);
+        Assert.Empty(result.Value.ReplyTo);
+    }
+
+    [Fact]
+    public void MailNotificationPayload_WithoutTextBodyOrReplyTo_ShouldExposeNoneThroughTheInterface()
+    {
+        IMailNotificationPayload payload = new MailNotificationPayload(new EmailAddress("to@example.com"), "Subject", "<p>Body</p>");
+
+        Assert.Null(payload.TextBody);
+        Assert.Empty(payload.ReplyTo);
     }
 }

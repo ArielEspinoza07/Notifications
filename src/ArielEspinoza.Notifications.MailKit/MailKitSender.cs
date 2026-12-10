@@ -178,6 +178,11 @@ internal sealed partial class MailKitSender : IMailKitSender, IDisposable, IAsyn
             {
                 message.Bcc.Add(MailboxAddress.Parse(bcc.Value));
             }
+
+            foreach (var replyTo in payload.ReplyTo)
+            {
+                message.ReplyTo.Add(MailboxAddress.Parse(replyTo.Value));
+            }
         }
         catch (ParseException ex)
         {
@@ -188,7 +193,8 @@ internal sealed partial class MailKitSender : IMailKitSender, IDisposable, IAsyn
         }
 
         message.Subject = payload.Subject;
-        message.Body = new BodyBuilder { HtmlBody = payload.HtmlBody }.ToMessageBody();
+        // With a text body, BodyBuilder sends multipart/alternative: clients show the HTML part or the text one.
+        message.Body = new BodyBuilder { HtmlBody = payload.HtmlBody, TextBody = payload.TextBody }.ToMessageBody();
 
         return message;
     }

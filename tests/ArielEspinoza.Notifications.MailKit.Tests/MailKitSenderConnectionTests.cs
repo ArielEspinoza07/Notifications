@@ -82,6 +82,41 @@ public sealed class MailKitSenderConnectionTests
         await WaitUntilAsync(() => server.Quits == 1);
     }
 
+    [Fact]
+    public async Task SendAsync_WithTextBodyAndReplyTo_ShouldSendThemInTheMessage()
+    {
+        await using var server = new FakeSmtpServer();
+        await using var sender = CreateSender(server);
+        var payload = new MailNotificationPayload(
+            new EmailAddress("to@test.com"),
+            "Subject",
+            "<p>Html body</p>",
+            TextBody: "Plain body",
+            ReplyTo: [new EmailAddress("support@test.com")]);
+
+        Assert.True((await sender.SendAsync(payload)).IsSuccess);
+
+        var mime = Assert.Single(server.ReceivedMessages);
+        Assert.Contains("Reply-To: support@test.com", mime, StringComparison.Ordinal);
+        Assert.Contains("multipart/alternative", mime, StringComparison.Ordinal);
+        Assert.Contains("text/plain", mime, StringComparison.Ordinal);
+        Assert.Contains("Plain body", mime, StringComparison.Ordinal);
+        Assert.Contains("text/html", mime, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SendAsync_WithoutTextBody_ShouldSendOnlyHtml()
+    {
+        await using var server = new FakeSmtpServer();
+        await using var sender = CreateSender(server);
+
+        Assert.True((await sender.SendAsync(Payload())).IsSuccess);
+
+        var mime = Assert.Single(server.ReceivedMessages);
+        Assert.DoesNotContain("text/plain", mime, StringComparison.Ordinal);
+        Assert.DoesNotContain("Reply-To", mime, StringComparison.Ordinal);
+    }
+
     private static MailKitSender CreateSender(FakeSmtpServer server) =>
         new(Microsoft.Extensions.Options.Options.Create(server.Options()));
 
