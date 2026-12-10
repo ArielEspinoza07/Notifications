@@ -12,7 +12,7 @@ A decoupled, extensible multichannel notification ecosystem for **.NET 10** insp
 | Package | Description | Recommended Layer |
 | :--- | :--- | :--- |
 | **`ArielEspinoza.Notifications.Abstractions`** | Core contracts (`INotifiable`, `INotification`, `INotificationChannel`), payloads, `EmailAddress`, and fluent message/template builders with zero infrastructure dependencies. | Domain / Application |
-| **`ArielEspinoza.Notifications`** | Parallel `INotificationDispatcher` implementation with aggregated `Result` error handling and DI extensions. | Application / Infrastructure |
+| **`ArielEspinoza.Notifications`** | `INotificationDispatcher` implementation that sends through every channel, with aggregated `Result` error handling and DI extensions. | Application / Infrastructure |
 | **`ArielEspinoza.Notifications.MailKit`** | SMTP email channel powered by MailKit (`IMailKitSender`). | Infrastructure |
 | **`ArielEspinoza.Notifications.EntityFrameworkCore`** | Database persistence channel (`INotificationStore`, `NotificationRecord`) using EF Core. | Infrastructure / Persistence |
 | **`ArielEspinoza.Notifications.SignalR`** | Real-time broadcast channel powered by ASP.NET Core SignalR and discriminated targets (`BroadcastTarget`). | Presentation / Web API |
@@ -56,7 +56,7 @@ public sealed class Customer : IMailNotifiable
     {
         Id = id;
         FullName = fullName;
-        Email = new EmailAddress(email); // Implicit conversion from string is also supported
+        Email = new EmailAddress(email); // Throws ArgumentException if it is not a valid address
     }
 }
 ```
@@ -66,6 +66,8 @@ A single notification class can target multiple channels simultaneously by imple
 
 ```csharp
 using ArielEspinoza.Notifications.Abstractions;
+using ArielEspinoza.Notifications.Abstractions.Builders;
+using ArielEspinoza.Notifications.Abstractions.Payloads;
 using ArielEspinoza.Results;
 
 public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumber)
@@ -74,7 +76,7 @@ public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumbe
     public Result<IMailNotificationPayload> ToMail(IMailNotifiable recipient)
     {
         return EmailMessage.ToRecipient(recipient.Email)
-            .WithSubject(\$"Order #{OrderId} has shipped!")
+            .WithSubject($"Order #{OrderId} has shipped!")
             .WithRawTemplate(
                 "<h1>Hello {{CustomerName}}</h1><p>Tracking: <strong>{{Tracking}}</strong></p>",
                 tpl => tpl
@@ -103,7 +105,7 @@ public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumbe
     {
         return new BroadcastNotificationPayload(
             Title: "Order Shipped",
-            Body: \$"Order #{OrderId} is on its way ({TrackingNumber}).");
+            Body: $"Order #{OrderId} is on its way ({TrackingNumber}).");
     }
 }
 ```
@@ -112,12 +114,12 @@ public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumbe
 You can load `.html` files from disk and safely inject both escaped variables and trusted HTML fragments:
 
 ```csharp
-var result = EmailMessage.ToRecipient((EmailAddress)"customer@example.com")
+var result = EmailMessage.ToRecipient(new EmailAddress("customer@example.com"))
     .WithSubject("Monthly Statement")
     .WithTemplate("Templates/statement.html", tpl => tpl
         .WithVariable("UserName", userInputName)          // Escaped via WebUtility.HtmlEncode
         .WithRawHtml("ItemsTable", renderedHtmlTable))    // Injected as raw HTML
-    .AddCc((EmailAddress)"audit@example.com")
+    .AddCc(new EmailAddress("audit@example.com"))
     .Build();
 ```
 
@@ -125,7 +127,12 @@ var result = EmailMessage.ToRecipient((EmailAddress)"customer@example.com")
 
 ### 2. `ArielEspinoza.Notifications` (Core Dispatcher)
 
-Inject `INotificationDispatcher` into your application services or endpoints. All registered channels run concurrently via `Task.WhenAll`. If one or more channels fail, `SendAsync` returns a failed `Result` containing either a single `Error` or an aggregated `ValidationError` without aborting healthy channels:
+Inject `INotificationDispatcher` into your application services or endpoints. A failing channel does not stop the others, and `SendAsync` reports the failures in its `Result`:
+
+- The channels of a recipient run concurrently. With several recipients, recipients are sent one at a time, because channels may share scoped services, such as a `DbContext`, that do not support concurrent use.
+- If every failure is a validation error, they are aggregated into a `ValidationError`. Otherwise the first failure that is not a validation error is returned, so an SMTP outage is not reported as a validation error.
+- An exception thrown by a channel becomes a `Notifications.{Channel}.UnhandledException` failure. Cancellation is not a failure: `OperationCanceledException` propagates.
+- Each channel is registered once: calling `AddMailKit`, `AddSignalR`, `AddEntityFrameworkCore` or `AddChannel` again does not duplicate it.
 
 ```csharp
 using ArielEspinoza.Notifications.Abstractions;
@@ -141,7 +148,7 @@ public sealed class OrderService(INotificationDispatcher dispatcher)
 
         if (dispatchResult.IsFailure)
         {
-            // Handle single Error or aggregated ValidationError from ArielEspinoza.Results
+            // A single error, or a ValidationError when every failure was a validation error
             return dispatchResult.Error;
         }
 
@@ -165,7 +172,7 @@ builder.Services
     .AddNotifications()
     .AddMailKit(options =>
     {
-        options.Host = "https://example.com";
+        options.Host = "smtp.example.com";
         options.Port = 587;
         options.SecureSocketOptions = SecureSocketOptions.StartTls;
         options.Username = "noreply@example.com";
@@ -210,6 +217,8 @@ builder.Services
         options.AutoSaveChanges = true; // Set to false if using an external Unit of Work
     });
 ```
+
+With `AutoSaveChanges = true`, a record that fails to save is detached from your `DbContext`, so your next `SaveChanges` does not try to insert it again. With `false`, the record is only added to the context and saved by your own `SaveChanges`.
 
 ---
 
@@ -258,14 +267,14 @@ public interface ISmsNotification : INotification
     string ToSms(INotifiable recipient);
 }
 
-public sealed class TwilioSmsChannel : INotificationChannel<ISmsNotification>
+public sealed class TwilioSmsChannel(ISmsClient twilio) : INotificationChannel<ISmsNotification>
 {
     public string Name => "TwilioSms";
 
     public async Task<Result> SendAsync(INotifiable recipient, ISmsNotification notification, CancellationToken ct = default)
     {
         var message = notification.ToSms(recipient);
-        // Send SMS via Twilio SDK...
+        await twilio.SendAsync(message, ct); // Your SMS client
         return Result.Success();
     }
 }
