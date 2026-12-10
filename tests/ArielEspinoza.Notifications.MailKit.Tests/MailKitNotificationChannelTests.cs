@@ -42,4 +42,26 @@ public sealed class MailKitNotificationChannelTests
         Assert.True(result.IsSuccess);
         await sender.DidNotReceive().SendAsync(Arg.Any<IMailNotificationPayload>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task SendAsync_WithRecipientDeclaredByKey_ShouldInvokeSender()
+    {
+        var sender = Substitute.For<IMailKitSender>();
+        sender.SendAsync(Arg.Any<IMailNotificationPayload>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        var channel = new MailKitNotificationChannel(sender);
+
+        var result = await ((INotificationChannel)channel).SendAsync(
+            new KeyedCustomer(Guid.NewGuid()), new MailOnlyNotification("Hello", "<p>World</p>"));
+
+        Assert.True(result.IsSuccess);
+        await sender.Received(1).SendAsync(
+            Arg.Is<IMailNotificationPayload>(p => p.ToEmail.Value == "keyed@test.com"),
+            Arg.Any<CancellationToken>());
+    }
+
+    private sealed record KeyedCustomer(Guid Id) : IMailNotifiable<Guid>
+    {
+        public IEmail Email { get; } = new EmailAddress("keyed@test.com");
+    }
 }

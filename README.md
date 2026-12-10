@@ -41,12 +41,21 @@ dotnet add package ArielEspinoza.Notifications.SignalR
 ### 1. `ArielEspinoza.Notifications.Abstractions`
 
 #### Define a Notifiable Entity
-Implement `INotifiable` (or `IMailNotifiable` if the entity can receive emails) on your domain entity. `INotifiable.Id` is an `INotifiableIdentifier`: wrap your key in `GuidNotifiableIdentifier`, `IntNotifiableIdentifier`, `LongNotifiableIdentifier` or `StringNotifiableIdentifier` (e.g. an ASP.NET Core Identity user id), or implement the interface for your own identifier type. Its `Value` is the text stored with database notifications and used as the SignalR user id, so for SignalR user targets it must match the user id SignalR resolves for the connection (by default the `NameIdentifier` claim).
+Implement `INotifiable<TKey>` on your domain entity, or `IMailNotifiable<TKey>` if it can receive emails. `TKey` is the type of the entity's own key, so the entity keeps its key and declares nothing else:
+
+| Key | Identifier used by the channels |
+| :--- | :--- |
+| `Guid` | `GuidNotifiableIdentifier` |
+| `int` / `long` | `IntNotifiableIdentifier` / `LongNotifiableIdentifier` |
+| `string` (e.g. ASP.NET Core Identity) | `StringNotifiableIdentifier` |
+| A strongly typed id implementing `INotifiableIdentifier` | The id itself |
+
+Other key types throw `NotSupportedException`: implement `INotifiableIdentifier` on the key, or implement `INotifiable.Id` yourself. The identifier `Value` is the text stored with database notifications and used as the SignalR user id, so for SignalR user targets it must match the user id SignalR resolves for the connection (by default the `NameIdentifier` claim).
 
 ```csharp
 using ArielEspinoza.Notifications.Abstractions;
 
-public sealed class Customer : IMailNotifiable
+public sealed class Customer : IMailNotifiable<Guid>
 {
     public Guid Id { get; init; }
     public string FullName { get; init; } = string.Empty;
@@ -58,8 +67,6 @@ public sealed class Customer : IMailNotifiable
         FullName = fullName;
         Email = new EmailAddress(email); // Throws ArgumentException if it is not a valid address
     }
-
-    INotifiableIdentifier INotifiable.Id => new GuidNotifiableIdentifier(Id);
 }
 ```
 
@@ -263,28 +270,42 @@ app.MapHub<NotificationHub>("/hubs/notifications");
 
 ## Creating a Custom Channel
 
-Extend the ecosystem with your own channel (e.g., SMS, Push, Slack) by implementing `INotificationChannel<TNotification>` or `INotificationChannel<TNotification, TRecipient>`:
+Extend the ecosystem with your own channel (e.g., SMS, Push, Slack) by implementing `INotificationChannel<TNotification>`, or `INotificationChannel<TNotification, TRecipient>` when the channel needs something from the recipient, such as a phone number.
+
+Declare that capability like `IMailNotifiable`: an interface for the channel and a generic one for the entities, so they keep declaring only their key:
 
 ```csharp
 using ArielEspinoza.Notifications.Abstractions;
 using ArielEspinoza.Results;
 
-public interface ISmsNotification : INotification
+// The capability: the channel uses ISmsNotifiable, entities implement ISmsNotifiable<TKey>
+public interface ISmsNotifiable : INotifiable
 {
-    string ToSms(INotifiable recipient);
+    string PhoneNumber { get; }
 }
 
-public sealed class TwilioSmsChannel(ISmsClient twilio) : INotificationChannel<ISmsNotification>
+public interface ISmsNotifiable<out TKey> : ISmsNotifiable, INotifiable<TKey>
+    where TKey : notnull;
+
+public interface ISmsNotification : INotification
+{
+    string ToSms(ISmsNotifiable recipient);
+}
+
+public sealed class TwilioSmsChannel(ISmsClient twilio) : INotificationChannel<ISmsNotification, ISmsNotifiable>
 {
     public string Name => "TwilioSms";
 
-    public async Task<Result> SendAsync(INotifiable recipient, ISmsNotification notification, CancellationToken ct = default)
+    public async Task<Result> SendAsync(ISmsNotifiable recipient, ISmsNotification notification, CancellationToken ct = default)
     {
         var message = notification.ToSms(recipient);
-        await twilio.SendAsync(message, ct); // Your SMS client
+        await twilio.SendAsync(recipient.PhoneNumber, message, ct); // Your SMS client
         return Result.Success();
     }
 }
+
+// An entity with both capabilities:
+public sealed class Customer : IMailNotifiable<Guid>, ISmsNotifiable<Guid> { ... }
 
 // Register in Program.cs:
 builder.Services
