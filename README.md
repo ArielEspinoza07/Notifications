@@ -5,7 +5,7 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/ArielEspinoza.Notifications)](https://www.nuget.org/packages/ArielEspinoza.Notifications)
 [![License](https://img.shields.io/github/license/ArielEspinoza07/Notifications)](https://github.com/ArielEspinoza07/Notifications/blob/main/LICENSE)
 
-A decoupled, extensible multichannel notification ecosystem for **.NET 10** inspired by Laravel Notifications. Built with Clean Architecture and Domain-Driven Design (DDD) principles, featuring structured error handling via [`ArielEspinoza.Results`](https://github.com), XSS-safe HTML templating, real-time SignalR routing, and Entity Framework Core persistence.
+A decoupled, extensible multichannel notification ecosystem for **.NET 10** inspired by Laravel Notifications. Built with Clean Architecture and Domain-Driven Design (DDD) principles, featuring structured error handling via [`ArielEspinoza.Results`](https://github.com/ArielEspinoza07/Results), XSS-safe HTML templating, real-time SignalR routing, and Entity Framework Core persistence.
 
 ## Available Packages
 
@@ -278,4 +278,4 @@ builder.Services
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See the [LICENSE](https://github.com/ArielEspinoza07/Notifications/blob/main/LICENSE) file for details.
