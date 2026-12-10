@@ -182,6 +182,8 @@ builder.Services
     });
 ```
 
+The sender is scoped and keeps one SMTP connection per scope (an HTTP request, a background job): sending to many recipients authenticates once instead of once per email. If the server closed an idle connection, it reconnects once; the connection is closed when the scope is disposed.
+
 ---
 
 ### 4. `ArielEspinoza.Notifications.EntityFrameworkCore`

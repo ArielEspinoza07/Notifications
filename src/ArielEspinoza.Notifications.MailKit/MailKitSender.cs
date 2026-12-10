@@ -10,9 +10,15 @@ using MimeKit;
 
 namespace ArielEspinoza.Notifications.MailKit;
 
-internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKitSender
+// Scoped: one SMTP connection is opened on the first send, reused for the rest of the scope and closed when the
+// scope is disposed.
+internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKitSender, IDisposable, IAsyncDisposable
 {
     private readonly MailKitOptions _options = options.Value;
+
+    // SmtpClient is not thread-safe: concurrent sends in the same scope wait for each other.
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private SmtpClient? _client;
 
     public async Task<Result> SendAsync(IMailNotificationPayload payload, CancellationToken ct = default)
     {
@@ -29,10 +35,94 @@ internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKit
 
         using var message = messageResult.Value;
 
+        await _lock.WaitAsync(ct);
         try
         {
-            using var client = new SmtpClient();
+            var reused = _client is { IsConnected: true };
+            try
+            {
+                await SendWithClientAsync(message, ct);
+            }
+            catch (Exception ex) when (reused && IsBrokenConnection(ex) && !ct.IsCancellationRequested)
+            {
+                // Servers close idle connections: retry once on a new connection.
+                ResetClient();
+                await SendWithClientAsync(message, ct);
+            }
 
+            return Result.Success();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            ResetClient();
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // The connection state is unknown after a failure: the next send opens a new one.
+            ResetClient();
+            return Error.Failure(
+                "Notifications.MailKit.SendFailed",
+                $"Failed to send email to '{payload.ToEmail.Value}': {ex.Message}");
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_client is { IsConnected: true } client)
+        {
+            try
+            {
+                await client.DisconnectAsync(quit: true);
+            }
+            catch (Exception ex) when (ex is IOException or ServiceNotConnectedException or SmtpProtocolException)
+            {
+                // Closing anyway.
+            }
+        }
+
+        ResetClient();
+        _lock.Dispose();
+    }
+
+    public void Dispose()
+    {
+        if (_client is { IsConnected: true } client)
+        {
+            try
+            {
+                client.Disconnect(quit: true);
+            }
+            catch (Exception ex) when (ex is IOException or ServiceNotConnectedException or SmtpProtocolException)
+            {
+                // Closing anyway.
+            }
+        }
+
+        ResetClient();
+        _lock.Dispose();
+    }
+
+    private async Task SendWithClientAsync(MimeMessage message, CancellationToken ct)
+    {
+        if (_client is not { IsConnected: true })
+        {
+            ResetClient();
+            _client = await ConnectAsync(ct);
+        }
+
+        await _client.SendAsync(message, ct);
+    }
+
+    private async Task<SmtpClient> ConnectAsync(CancellationToken ct)
+    {
+        var client = new SmtpClient();
+        try
+        {
             await client.ConnectAsync(_options.Host, _options.Port, _options.SecureSocketOptions, ct);
 
             if (!string.IsNullOrWhiteSpace(_options.Username))
@@ -40,22 +130,24 @@ internal sealed class MailKitSender(IOptions<MailKitOptions> options) : IMailKit
                 await client.AuthenticateAsync(_options.Username, _options.Password ?? string.Empty, ct);
             }
 
-            await client.SendAsync(message, ct);
-            await client.DisconnectAsync(quit: true, ct);
-
-            return Result.Success();
+            return client;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch
         {
+            client.Dispose();
             throw;
         }
-        catch (Exception ex)
-        {
-            return Error.Failure(
-                "Notifications.MailKit.SendFailed",
-                $"Failed to send email to '{payload.ToEmail.Value}': {ex.Message}");
-        }
     }
+
+    private void ResetClient()
+    {
+        _client?.Dispose();
+        _client = null;
+    }
+
+    // Errors of a connection the server closed, as opposed to commands it rejected (SmtpCommandException).
+    private static bool IsBrokenConnection(Exception ex) =>
+        ex is IOException or ServiceNotConnectedException or SmtpProtocolException;
 
     private Result<MimeMessage> CreateMimeMessage(IMailNotificationPayload payload)
     {
