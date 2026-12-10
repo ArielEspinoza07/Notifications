@@ -14,7 +14,7 @@ A decoupled, extensible multichannel notification ecosystem for **.NET 10** insp
 | **`ArielEspinoza.Notifications.Abstractions`** | Core contracts (`INotifiable`, `INotification`, `INotificationChannel`), payloads, `EmailAddress`, and fluent message/template builders with zero infrastructure dependencies. | Domain / Application |
 | **`ArielEspinoza.Notifications`** | `INotificationDispatcher` implementation that sends through every channel, with aggregated `Result` error handling and DI extensions. | Application / Infrastructure |
 | **`ArielEspinoza.Notifications.MailKit`** | SMTP email channel powered by MailKit (`IMailKitSender`). | Infrastructure |
-| **`ArielEspinoza.Notifications.EntityFrameworkCore`** | Database persistence channel (`INotificationStore`, `NotificationRecord`) using EF Core. | Infrastructure / Persistence |
+| **`ArielEspinoza.Notifications.EntityFrameworkCore`** | Database persistence channel (`INotificationStore`, `NotificationRecord`) and inbox (`INotificationInbox`) using EF Core. | Infrastructure / Persistence |
 | **`ArielEspinoza.Notifications.SignalR`** | Real-time broadcast channel powered by ASP.NET Core SignalR and discriminated targets (`BroadcastTarget`). | Presentation / Web API |
 
 ## Installation
@@ -242,6 +242,52 @@ builder.Services
 
 With `AutoSaveChanges = true`, a record that fails to save is detached from your `DbContext`, so your next `SaveChanges` does not try to insert it again. With `false`, the record is only added to the context and saved by your own `SaveChanges`.
 
+#### Read and Mark Notifications (`INotificationInbox`)
+`AddEntityFrameworkCore` also registers `INotificationInbox`. It lists a recipient's notifications, counts the unread ones and marks them as read. Every operation takes the recipient's identifier and is scoped to it, so a user cannot read or mark someone else's notifications.
+
+You pass the identifier, not the entity, so you don't need to load the user just to read their notifications. Build the identifier from the user's claims. It must be the same identifier the entity exposes: for `Customer : IMailNotifiable<Guid>`, that is a `GuidNotifiableIdentifier`.
+
+```csharp
+using System.Security.Claims;
+using ArielEspinoza.Notifications.Abstractions;
+using ArielEspinoza.Notifications.EntityFrameworkCore;
+
+var notifications = app.MapGroup("/notifications").RequireAuthorization();
+
+notifications.MapGet("/", (ClaimsPrincipal user, INotificationInbox inbox, bool? unreadOnly, CancellationToken ct) =>
+    inbox.GetAsync(RecipientId(user), unreadOnly ?? false, take: 20, ct)); // Most recent first
+
+notifications.MapGet("/unread-count", (ClaimsPrincipal user, INotificationInbox inbox, CancellationToken ct) =>
+    inbox.CountUnreadAsync(RecipientId(user), ct));
+
+notifications.MapPost("/{id:guid}/read", async (Guid id, ClaimsPrincipal user, INotificationInbox inbox, CancellationToken ct) =>
+{
+    // Notifications.Database.NotFound when the notification does not exist or is not theirs
+    var result = await inbox.MarkAsReadAsync(RecipientId(user), id, ct);
+    return result.IsSuccess ? TypedResults.NoContent() : (IResult)TypedResults.NotFound();
+});
+
+notifications.MapPost("/read-all", (ClaimsPrincipal user, INotificationInbox inbox, CancellationToken ct) =>
+    inbox.MarkAllAsReadAsync(RecipientId(user), ct)); // A single UPDATE statement
+
+static GuidNotifiableIdentifier RecipientId(ClaimsPrincipal user) =>
+    new(Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!));
+```
+
+`StoredNotification` is a read-only copy, and `GetData<T>()` deserializes its data. If you changed `JsonSerializerOptions`, pass the same options: `GetData<T>(options)`.
+
+```csharp
+foreach (var notification in await inbox.GetAsync(recipientId, unreadOnly: true, ct: ct))
+{
+    if (notification.Kind == "OrderShipped")
+    {
+        var data = notification.GetData<OrderShippedData>();
+    }
+}
+```
+
+The inbox reads without tracking and updates with `ExecuteUpdate`, so your `DbContext` is left as it was. SQLite cannot sort `DateTimeOffset` columns: on SQLite, add `configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>()` to your context's `ConfigureConventions`.
+
 ---
 
 ### 5. `ArielEspinoza.Notifications.SignalR`
@@ -273,6 +319,37 @@ app.MapHub<NotificationHub>("/hubs/notifications");
 * `new BroadcastTarget.Group(string name)` -> `Clients.Group(name)`
 * `new BroadcastTarget.Connection(string connectionId)` -> `Clients.Client(connectionId)`
 * `new BroadcastTarget.All()` -> `Clients.All`
+
+---
+
+## Sending in the Background
+
+`SendAsync` sends during the request that calls it, so a slow SMTP server slows down that request. The packages do not include a queue, because an in-memory queue loses pending emails on every restart or deploy. Use the job infrastructure your app already has, such as Hangfire, Quartz or a message broker.
+
+Enqueue identifiers, not entities, and load the entities inside the job. The job runs later in its own scope, and entities do not serialize reliably. For example, with Hangfire:
+
+```csharp
+using ArielEspinoza.Notifications.Abstractions;
+
+public sealed class SendOrderShippedJob(AppDbContext db, INotificationDispatcher dispatcher)
+{
+    public async Task RunAsync(Guid customerId, Guid orderId, string tracking, CancellationToken ct)
+    {
+        var customer = await db.Customers.FindAsync([customerId], ct);
+        if (customer is null)
+            return; // Deleted since the job was enqueued
+
+        var result = await dispatcher.SendAsync(customer, new OrderShippedNotification(orderId, tracking), ct);
+        if (result.IsFailure)
+            throw new InvalidOperationException(result.Error.Message); // Marks the job as failed
+    }
+}
+
+// In the request:
+backgroundJobs.Enqueue<SendOrderShippedJob>(job => job.RunAsync(customer.Id, orderId, tracking, CancellationToken.None));
+```
+
+When a failed job is retried, it sends through every channel again, including the ones that already succeeded. The customer may get the email twice, or a second database notification. To avoid this, disable automatic retries for these jobs, or split the channels into separate notifications that can each be retried on their own.
 
 ---
 
