@@ -14,10 +14,10 @@ internal sealed class EfCoreNotificationStore<TDbContext>(
 
     public async Task<Result> SaveAsync(NotificationRecord record, CancellationToken ct = default)
     {
+        var entry = dbContext.Set<NotificationRecord>().Add(record);
+
         try
         {
-            dbContext.Set<NotificationRecord>().Add(record);
-
             if (_options.AutoSaveChanges)
                 await dbContext.SaveChangesAsync(ct);
 
@@ -25,9 +25,15 @@ internal sealed class EfCoreNotificationStore<TDbContext>(
         }
         catch (Exception ex)
         {
+            // The context is the application's: a record left tracked would be inserted again by its next SaveChanges.
+            entry.State = EntityState.Detached;
+
+            if (ex is OperationCanceledException && ct.IsCancellationRequested)
+                throw;
+
             return Error.Failure(
                 "Notifications.Database.PersistenceFailed",
-                $"Failed to persist notification for recipient '{record.RecipientId}': '{ex.Message}.");
+                $"Failed to persist notification for recipient '{record.RecipientId}': {ex.Message}");
         }
     }
 }
