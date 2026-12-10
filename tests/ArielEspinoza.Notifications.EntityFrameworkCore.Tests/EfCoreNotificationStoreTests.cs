@@ -2,6 +2,8 @@
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 
 namespace ArielEspinoza.Notifications.EntityFrameworkCore.Tests;
@@ -47,12 +49,17 @@ public sealed class EfCoreNotificationStoreTests
     public async Task SaveAsync_WhenSavingFails_ShouldReturnFailureAndStopTrackingTheRecord()
     {
         await using var context = CreateContext(new FailingSaveInterceptor());
-        var store = CreateStore(context);
+        var logger = new FakeLogger<EfCoreNotificationStore<TestDbContext>>();
+        var store = new EfCoreNotificationStore<TestDbContext>(
+            context, Options.Create(new EfCoreNotificationOptions()), logger);
 
         var result = await store.SaveAsync(NewRecord());
 
         Assert.Equal("Notifications.Database.PersistenceFailed", result.Error.Code);
-        Assert.Contains("database is down", result.Error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("database is down", result.Error.Message, StringComparison.Ordinal);
+        var log = Assert.Single(logger.Collector.GetSnapshot());
+        Assert.Equal(LogLevel.Error, log.Level);
+        Assert.Contains("database is down", log.Exception?.Message, StringComparison.Ordinal);
         // Otherwise the next SaveChanges of the application would try to insert it again.
         Assert.Empty(context.ChangeTracker.Entries<NotificationRecord>());
     }

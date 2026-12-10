@@ -1,6 +1,9 @@
 ﻿using ArielEspinoza.Notifications.Abstractions;
 using ArielEspinoza.Results;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
 namespace ArielEspinoza.Notifications;
 
 /// <summary>
@@ -14,14 +17,28 @@ namespace ArielEspinoza.Notifications;
 /// <para>
 /// When every failure is a validation error they are aggregated into a <see cref="ValidationError"/>; otherwise the first
 /// failure that is not a validation error is returned. An exception thrown by a channel becomes a
-/// <c>Notifications.{Channel}.UnhandledException</c> failure; cancellation propagates as
+/// <c>Notifications.{Channel}.UnhandledException</c> failure, logged with the exception; its message does not include the
+/// exception message, which may expose internal details. Cancellation propagates as
 /// <see cref="OperationCanceledException"/>.
 /// </para>
 /// </remarks>
-/// <param name="channels">The registered channels.</param>
-public sealed class NotificationDispatcher(IEnumerable<INotificationChannel> channels) : INotificationDispatcher
+public sealed partial class NotificationDispatcher : INotificationDispatcher
 {
-    private readonly IReadOnlyList<INotificationChannel> _channels = [.. channels];
+    private readonly IReadOnlyList<INotificationChannel> _channels;
+    private readonly ILogger _logger;
+
+    /// <summary>Creates a dispatcher.</summary>
+    /// <param name="channels">The registered channels.</param>
+    /// <param name="logger">Logs the exceptions thrown by channels; nothing is logged when <see langword="null"/>.</param>
+    public NotificationDispatcher(
+        IEnumerable<INotificationChannel> channels,
+        ILogger<NotificationDispatcher>? logger = null)
+    {
+        ArgumentNullException.ThrowIfNull(channels);
+
+        _channels = [.. channels];
+        _logger = logger ?? NullLogger<NotificationDispatcher>.Instance;
+    }
 
     /// <inheritdoc/>
     public async Task<Result> SendAsync(
@@ -78,7 +95,7 @@ public sealed class NotificationDispatcher(IEnumerable<INotificationChannel> cha
         return errors.Length == 1 ? errors[0] : errors;
     }
 
-    private static async Task<Result> ExecuteChannelAsync(
+    private async Task<Result> ExecuteChannelAsync(
         INotificationChannel channel,
         INotifiable recipient,
         INotification notification,
@@ -94,9 +111,13 @@ public sealed class NotificationDispatcher(IEnumerable<INotificationChannel> cha
         }
         catch (Exception ex)
         {
+            LogChannelException(ex, channel.Name, recipient.Id);
             return Error.Failure(
                 $"Notifications.{channel.Name}.UnhandledException",
-                $"An unexpected error occurred while sending notification via channel '{channel.Name}' to recipient '{recipient.Id}': {ex.Message}");
+                $"An unexpected error occurred while sending the notification via channel '{channel.Name}' to recipient '{recipient.Id}'.");
         }
     }
+
+    [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "Notification channel '{Channel}' threw an exception for recipient '{RecipientId}'.")]
+    private partial void LogChannelException(Exception exception, string channel, Guid recipientId);
 }

@@ -2,6 +2,10 @@
 using ArielEspinoza.Notifications.Tests.Fakes;
 using ArielEspinoza.Results;
 
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging.Testing;
+
 using NSubstitute;
 
 namespace ArielEspinoza.Notifications.Tests;
@@ -18,7 +22,7 @@ public sealed class NotificationDispatcherTests
         channel2.SendAsync(Arg.Any<INotifiable>(), Arg.Any<INotification>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        var dispatcher = new NotificationDispatcher([channel1, channel2]);
+        var dispatcher = CreateDispatcher([channel1, channel2]);
         var recipient = new BasicNotifiable(Guid.NewGuid());
         var notification = new MultiChannelNotification();
 
@@ -41,7 +45,7 @@ public sealed class NotificationDispatcherTests
         healthyChannel.SendAsync(Arg.Any<INotifiable>(), Arg.Any<INotification>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success());
 
-        var dispatcher = new NotificationDispatcher([failingChannel, healthyChannel]);
+        var dispatcher = CreateDispatcher([failingChannel, healthyChannel]);
         var recipient = new BasicNotifiable(Guid.NewGuid());
         var notification = new MultiChannelNotification();
 
@@ -55,7 +59,7 @@ public sealed class NotificationDispatcherTests
     [Fact]
     public async Task SendAsync_WhenMultipleChannelsFailValidation_ShouldReturnValidationErrorWithAllErrors()
     {
-        var dispatcher = new NotificationDispatcher(
+        var dispatcher = CreateDispatcher(
         [
             FailingChannel(Error.Validation("Channel1.Invalid", "Error 1")),
             FailingChannel(Error.Validation("Channel2.Invalid", "Error 2")),
@@ -71,7 +75,7 @@ public sealed class NotificationDispatcherTests
     public async Task SendAsync_WhenAnyFailureIsNotValidation_ShouldReturnFirstNonValidationError()
     {
         var smtpDown = Error.Failure("Mail.Down", "SMTP down");
-        var dispatcher = new NotificationDispatcher(
+        var dispatcher = CreateDispatcher(
         [
             FailingChannel(Error.Validation("Channel1.Invalid", "Error 1")),
             FailingChannel(smtpDown),
@@ -87,7 +91,7 @@ public sealed class NotificationDispatcherTests
     [Fact]
     public async Task SendAsync_ToSeveralRecipients_ShouldAggregateTheirErrors()
     {
-        var dispatcher = new NotificationDispatcher([FailingChannel(Error.Validation("Mail.Invalid", "Invalid"))]);
+        var dispatcher = CreateDispatcher([FailingChannel(Error.Validation("Mail.Invalid", "Invalid"))]);
 
         var result = await dispatcher.SendAsync(
             [new BasicNotifiable(Guid.NewGuid()), new BasicNotifiable(Guid.NewGuid())],
@@ -102,7 +106,7 @@ public sealed class NotificationDispatcherTests
     {
         // Channels such as the EF Core one share a scoped DbContext, which does not support concurrent use.
         var channel = new ConcurrencyTrackingChannel();
-        var dispatcher = new NotificationDispatcher([channel]);
+        var dispatcher = CreateDispatcher([channel]);
         var recipients = Enumerable.Range(0, 5).Select(_ => new BasicNotifiable(Guid.NewGuid())).ToList();
 
         var result = await dispatcher.SendAsync(recipients, new MultiChannelNotification());
@@ -122,7 +126,7 @@ public sealed class NotificationDispatcherTests
                 call.Arg<CancellationToken>().ThrowIfCancellationRequested();
                 return Task.FromResult(Result.Success());
             });
-        var dispatcher = new NotificationDispatcher([channel]);
+        var dispatcher = CreateDispatcher([channel]);
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
 
@@ -136,14 +140,22 @@ public sealed class NotificationDispatcherTests
         var channel = Substitute.For<INotificationChannel>();
         channel.Name.Returns("Mail");
         channel.SendAsync(Arg.Any<INotifiable>(), Arg.Any<INotification>(), Arg.Any<CancellationToken>())
-            .Returns<Task<Result>>(_ => throw new InvalidOperationException("boom"));
-        var dispatcher = new NotificationDispatcher([channel]);
+            .Returns<Task<Result>>(_ => throw new InvalidOperationException("Connection string: Password=secret"));
+        var logger = new FakeLogger<NotificationDispatcher>();
+        var dispatcher = new NotificationDispatcher([channel], logger);
 
         var result = await dispatcher.SendAsync(new BasicNotifiable(Guid.NewGuid()), new MultiChannelNotification());
 
         Assert.Equal("Notifications.Mail.UnhandledException", result.Error.Code);
         Assert.Equal(ErrorType.Failure, result.Error.Type);
+        Assert.DoesNotContain("secret", result.Error.Message, StringComparison.Ordinal);
+        var log = Assert.Single(logger.Collector.GetSnapshot());
+        Assert.Equal(LogLevel.Error, log.Level);
+        Assert.IsType<InvalidOperationException>(log.Exception);
     }
+
+    private static NotificationDispatcher CreateDispatcher(IEnumerable<INotificationChannel> channels) =>
+        new(channels, NullLogger<NotificationDispatcher>.Instance);
 
     private static INotificationChannel FailingChannel(Error error)
     {
