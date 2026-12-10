@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)..\README.md" Pack="true" PackagePath="\" />
-    <InternalsVisibleTo Include="ArielEspinoza.Notifications.Tests" />
+    <!-- Each package is tested by its own <Package>.Tests project -->
+    <InternalsVisibleTo Include="$(AssemblyName).Tests" />
   </ItemGroup>
 </Project>

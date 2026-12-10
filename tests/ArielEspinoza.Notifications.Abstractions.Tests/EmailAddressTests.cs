@@ -1,6 +1,6 @@
 ﻿using ArielEspinoza.Notifications.Abstractions;
 
-namespace ArielEspinoza.Notifications.Tests.Abstractions;
+namespace ArielEspinoza.Notifications.Abstractions.Tests;
 
 public sealed class EmailAddressTests
 {

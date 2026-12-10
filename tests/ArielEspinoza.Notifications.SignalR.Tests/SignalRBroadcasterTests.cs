@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 using NSubstitute;
 
-namespace ArielEspinoza.Notifications.Tests.SignalR;
+namespace ArielEspinoza.Notifications.SignalR.Tests;
 
 public sealed class SignalRBroadcasterTests
 {

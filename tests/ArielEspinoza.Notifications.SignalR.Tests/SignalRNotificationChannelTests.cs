@@ -6,7 +6,7 @@ using ArielEspinoza.Results;
 
 using NSubstitute;
 
-namespace ArielEspinoza.Notifications.Tests.SignalR;
+namespace ArielEspinoza.Notifications.SignalR.Tests;
 
 public sealed class SignalRNotificationChannelTests
 {

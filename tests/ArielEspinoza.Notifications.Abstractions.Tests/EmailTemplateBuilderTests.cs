@@ -1,6 +1,6 @@
 ﻿using ArielEspinoza.Notifications.Abstractions.Builders;
 
-namespace ArielEspinoza.Notifications.Tests.Abstractions;
+namespace ArielEspinoza.Notifications.Abstractions.Tests;
 
 public sealed class EmailTemplateBuilderTests
 {

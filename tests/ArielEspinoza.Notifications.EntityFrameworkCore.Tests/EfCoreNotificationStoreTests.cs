@@ -3,7 +3,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace ArielEspinoza.Notifications.Tests.EntityFrameworkCore;
+namespace ArielEspinoza.Notifications.EntityFrameworkCore.Tests;
 
 public sealed class EfCoreNotificationStoreTests
 {

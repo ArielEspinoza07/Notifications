@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ArielEspinoza.Notifications.Abstractions\ArielEspinoza.Notifications.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

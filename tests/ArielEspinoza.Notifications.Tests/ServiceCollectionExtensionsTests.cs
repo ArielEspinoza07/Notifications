@@ -2,7 +2,7 @@
 
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ArielEspinoza.Notifications.Tests.Core;
+namespace ArielEspinoza.Notifications.Tests;
 
 public sealed class ServiceCollectionExtensionsTests
 {

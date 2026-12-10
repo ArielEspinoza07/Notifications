@@ -6,7 +6,7 @@ using ArielEspinoza.Results;
 
 using NSubstitute;
 
-namespace ArielEspinoza.Notifications.Tests.MailKit;
+namespace ArielEspinoza.Notifications.MailKit.Tests;
 
 public sealed class MailKitNotificationChannelTests
 {

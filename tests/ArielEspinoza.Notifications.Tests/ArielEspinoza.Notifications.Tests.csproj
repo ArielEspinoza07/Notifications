@@ -1,17 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
-    <PackageReference Include="NSubstitute" />
+    <ProjectReference Include="..\..\src\ArielEspinoza.Notifications\ArielEspinoza.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\ArielEspinoza.Notifications.Abstractions\ArielEspinoza.Notifications.Abstractions.csproj" />
-    <ProjectReference Include="..\..\src\ArielEspinoza.Notifications\ArielEspinoza.Notifications.csproj" />
-    <ProjectReference Include="..\..\src\ArielEspinoza.Notifications.MailKit\ArielEspinoza.Notifications.MailKit.csproj" />
-    <ProjectReference Include="..\..\src\ArielEspinoza.Notifications.EntityFrameworkCore\ArielEspinoza.Notifications.EntityFrameworkCore.csproj" />
-    <ProjectReference Include="..\..\src\ArielEspinoza.Notifications.SignalR\ArielEspinoza.Notifications.SignalR.csproj" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="NSubstitute" />
   </ItemGroup>
 
 </Project>

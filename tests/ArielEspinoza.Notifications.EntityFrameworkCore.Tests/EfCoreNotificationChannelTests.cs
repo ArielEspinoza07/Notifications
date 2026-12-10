@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 using NSubstitute;
 
-namespace ArielEspinoza.Notifications.Tests.EntityFrameworkCore;
+namespace ArielEspinoza.Notifications.EntityFrameworkCore.Tests;
 
 public sealed class EfCoreNotificationChannelTests
 {

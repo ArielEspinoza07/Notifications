@@ -7,6 +7,10 @@
     <Project Path="src/ArielEspinoza.Notifications/ArielEspinoza.Notifications.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ArielEspinoza.Notifications.Abstractions.Tests/ArielEspinoza.Notifications.Abstractions.Tests.csproj" />
+    <Project Path="tests/ArielEspinoza.Notifications.EntityFrameworkCore.Tests/ArielEspinoza.Notifications.EntityFrameworkCore.Tests.csproj" />
+    <Project Path="tests/ArielEspinoza.Notifications.MailKit.Tests/ArielEspinoza.Notifications.MailKit.Tests.csproj" />
+    <Project Path="tests/ArielEspinoza.Notifications.SignalR.Tests/ArielEspinoza.Notifications.SignalR.Tests.csproj" />
     <Project Path="tests/ArielEspinoza.Notifications.Tests/ArielEspinoza.Notifications.Tests.csproj" />
   </Folder>
 </Solution>
