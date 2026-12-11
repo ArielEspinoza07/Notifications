@@ -1,7 +1,6 @@
-using ArielEspinoza.Notifications.Abstractions.Payloads;
 using ArielEspinoza.Results;
 
-namespace ArielEspinoza.Notifications.Abstractions.Builders;
+namespace ArielEspinoza.Notifications.Abstractions;
 
 /// <summary>
 /// Builds an <see cref="EmailMessage"/>; start with <see cref="EmailMessage.ToRecipient"/>. <see cref="Build"/>

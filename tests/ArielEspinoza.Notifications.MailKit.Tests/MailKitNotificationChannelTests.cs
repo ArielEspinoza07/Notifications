@@ -1,5 +1,4 @@
 ﻿using ArielEspinoza.Notifications.Abstractions;
-using ArielEspinoza.Notifications.Abstractions.Payloads;
 using ArielEspinoza.Notifications.MailKit;
 using ArielEspinoza.Notifications.Tests.Fakes;
 using ArielEspinoza.Results;

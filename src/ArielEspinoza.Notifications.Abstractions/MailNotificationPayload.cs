@@ -1,7 +1,7 @@
-namespace ArielEspinoza.Notifications.Abstractions.Payloads;
+namespace ArielEspinoza.Notifications.Abstractions;
 
 /// <summary>
-/// An email built without validation. Prefer <see cref="Builders.EmailMessage"/>, which requires a subject and a body.
+/// An email built without validation. Prefer <see cref="EmailMessage"/>, which requires a subject and a body.
 /// </summary>
 /// <param name="ToEmail">The recipient address.</param>
 /// <param name="Subject">The subject.</param>

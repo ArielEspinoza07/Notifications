@@ -1,4 +1,3 @@
-using ArielEspinoza.Notifications.Abstractions.Payloads;
 
 namespace ArielEspinoza.Notifications.Abstractions;
 

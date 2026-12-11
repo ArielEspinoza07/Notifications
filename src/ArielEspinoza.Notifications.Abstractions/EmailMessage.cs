@@ -1,6 +1,5 @@
-using ArielEspinoza.Notifications.Abstractions.Payloads;
 
-namespace ArielEspinoza.Notifications.Abstractions.Builders;
+namespace ArielEspinoza.Notifications.Abstractions;
 
 /// <summary>
 /// An email built and validated by <see cref="EmailMessageBuilder"/>; start with <see cref="ToRecipient"/>.

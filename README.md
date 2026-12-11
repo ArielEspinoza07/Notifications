@@ -75,8 +75,6 @@ A single notification class can target multiple channels simultaneously by imple
 
 ```csharp
 using ArielEspinoza.Notifications.Abstractions;
-using ArielEspinoza.Notifications.Abstractions.Builders;
-using ArielEspinoza.Notifications.Abstractions.Payloads;
 using ArielEspinoza.Results;
 
 public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumber)

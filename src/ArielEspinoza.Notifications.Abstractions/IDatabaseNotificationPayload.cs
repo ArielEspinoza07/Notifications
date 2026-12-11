@@ -1,4 +1,4 @@
-namespace ArielEspinoza.Notifications.Abstractions.Payloads;
+namespace ArielEspinoza.Notifications.Abstractions;
 
 /// <summary>The data stored for a database notification.</summary>
 public interface IDatabaseNotificationPayload

@@ -1,4 +1,4 @@
-﻿using ArielEspinoza.Notifications.Abstractions.Builders;
+﻿using ArielEspinoza.Notifications.Abstractions;
 
 namespace ArielEspinoza.Notifications.Abstractions.Tests;
 

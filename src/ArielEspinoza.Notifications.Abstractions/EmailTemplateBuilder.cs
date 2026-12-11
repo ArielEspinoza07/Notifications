@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 
-namespace ArielEspinoza.Notifications.Abstractions.Builders;
+namespace ArielEspinoza.Notifications.Abstractions;
 
 /// <summary>
 /// Fills an HTML template whose placeholders are written <c>{{Key}}</c>. Placeholders without a value are kept as is.

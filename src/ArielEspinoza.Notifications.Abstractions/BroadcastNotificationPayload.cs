@@ -1,4 +1,4 @@
-namespace ArielEspinoza.Notifications.Abstractions.Payloads;
+namespace ArielEspinoza.Notifications.Abstractions;
 
 /// <summary>The message pushed to clients by a broadcast notification, serialized as is.</summary>
 /// <param name="Title">The title.</param>

@@ -1,4 +1,4 @@
-using ArielEspinoza.Notifications.Abstractions.Payloads;
+using ArielEspinoza.Notifications.Abstractions;
 using ArielEspinoza.Results;
 
 namespace ArielEspinoza.Notifications.MailKit;

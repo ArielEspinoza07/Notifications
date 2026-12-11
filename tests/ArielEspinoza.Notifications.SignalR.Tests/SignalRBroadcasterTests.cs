@@ -1,5 +1,4 @@
 ﻿using ArielEspinoza.Notifications.Abstractions;
-using ArielEspinoza.Notifications.Abstractions.Payloads;
 using ArielEspinoza.Notifications.SignalR;
 
 using Microsoft.AspNetCore.SignalR;

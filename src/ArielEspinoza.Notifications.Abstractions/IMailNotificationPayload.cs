@@ -1,6 +1,6 @@
-namespace ArielEspinoza.Notifications.Abstractions.Payloads;
+namespace ArielEspinoza.Notifications.Abstractions;
 
-/// <summary>An email ready to send, as built by <see cref="Builders.EmailMessage"/>.</summary>
+/// <summary>An email ready to send, as built by <see cref="EmailMessage"/>.</summary>
 public interface IMailNotificationPayload
 {
     /// <summary>The recipient address.</summary>

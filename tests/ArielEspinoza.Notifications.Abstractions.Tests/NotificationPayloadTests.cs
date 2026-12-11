@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-using ArielEspinoza.Notifications.Abstractions.Payloads;
+using ArielEspinoza.Notifications.Abstractions;
 
 namespace ArielEspinoza.Notifications.Abstractions.Tests;
 
