@@ -1,13 +1,12 @@
-using ArielEspinoza.Notifications.Abstractions;
 using ArielEspinoza.Results;
 
-namespace ArielEspinoza.Notifications.EntityFrameworkCore;
+namespace ArielEspinoza.Notifications.Abstractions;
 
 /// <summary>
 /// Reads and marks the stored notifications of a recipient. Every operation is scoped to the recipient identifier, so
 /// one recipient cannot read or mark the notifications of another. Pass the identifier, e.g. from the user claims:
-/// <c>new GuidNotifiableIdentifier(userId)</c>; loading the entity is not needed. Registered by
-/// <see cref="NotificationBuilderExtensions.AddEntityFrameworkCore{TDbContext}"/>.
+/// <c>new GuidNotifiableIdentifier(userId)</c>; loading the entity is not needed. Implemented by a store package, such as
+/// <c>ArielEspinoza.Notifications.EntityFrameworkCore</c> (registered by <c>AddEntityFrameworkCore</c>).
 /// </summary>
 /// <remarks>Database exceptions propagate: these are reads and updates the caller asked for, not channel sends.</remarks>
 public interface INotificationInbox
@@ -39,7 +38,7 @@ public interface INotificationInbox
     /// Marks a notification of the recipient as read. A notification already read keeps its original read time.
     /// </summary>
     /// <param name="recipientId">The <see cref="INotifiable.Id"/> of the recipient.</param>
-    /// <param name="notificationId">The <see cref="NotificationRecord.Id"/> of the notification.</param>
+    /// <param name="notificationId">The <see cref="StoredNotification.Id"/> of the notification.</param>
     /// <param name="ct">Cancels the operation.</param>
     /// <returns>
     /// A success, or a <c>Notifications.Database.NotFound</c> error when the recipient has no notification with that

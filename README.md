@@ -241,14 +241,13 @@ builder.Services
 With `AutoSaveChanges = true`, a record that fails to save is detached from your `DbContext`, so your next `SaveChanges` does not try to insert it again. With `false`, the record is only added to the context and saved by your own `SaveChanges`.
 
 #### Read and Mark Notifications (`INotificationInbox`)
-`AddEntityFrameworkCore` also registers `INotificationInbox`. It lists a recipient's notifications, counts the unread ones and marks them as read. Every operation takes the recipient's identifier and is scoped to it, so a user cannot read or mark someone else's notifications.
+`AddEntityFrameworkCore` also registers an implementation of `INotificationInbox`. The interface lives in `Abstractions`, so your application layer can use it without depending on EF Core. It lists a recipient's notifications, counts the unread ones and marks them as read. Every operation takes the recipient's identifier and is scoped to it, so a user cannot read or mark someone else's notifications.
 
 You pass the identifier, not the entity, so you don't need to load the user just to read their notifications. Build the identifier from the user's claims. It must be the same identifier the entity exposes: for `Customer : IMailNotifiable<Guid>`, that is a `GuidNotifiableIdentifier`.
 
 ```csharp
 using System.Security.Claims;
 using ArielEspinoza.Notifications.Abstractions;
-using ArielEspinoza.Notifications.EntityFrameworkCore;
 
 var notifications = app.MapGroup("/notifications").RequireAuthorization();
 
