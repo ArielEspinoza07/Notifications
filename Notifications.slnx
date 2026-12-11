@@ -4,6 +4,7 @@
     <Project Path="src/ArielEspinoza.Notifications.EntityFrameworkCore/ArielEspinoza.Notifications.EntityFrameworkCore.csproj" />
     <Project Path="src/ArielEspinoza.Notifications.MailKit/ArielEspinoza.Notifications.MailKit.csproj" />
     <Project Path="src/ArielEspinoza.Notifications.SignalR/ArielEspinoza.Notifications.SignalR.csproj" />
+    <Project Path="src/ArielEspinoza.Notifications.Slack/ArielEspinoza.Notifications.Slack.csproj" />
     <Project Path="src/ArielEspinoza.Notifications/ArielEspinoza.Notifications.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -11,6 +12,7 @@
     <Project Path="tests/ArielEspinoza.Notifications.EntityFrameworkCore.Tests/ArielEspinoza.Notifications.EntityFrameworkCore.Tests.csproj" />
     <Project Path="tests/ArielEspinoza.Notifications.MailKit.Tests/ArielEspinoza.Notifications.MailKit.Tests.csproj" />
     <Project Path="tests/ArielEspinoza.Notifications.SignalR.Tests/ArielEspinoza.Notifications.SignalR.Tests.csproj" />
+    <Project Path="tests/ArielEspinoza.Notifications.Slack.Tests/ArielEspinoza.Notifications.Slack.Tests.csproj" />
     <Project Path="tests/ArielEspinoza.Notifications.Tests/ArielEspinoza.Notifications.Tests.csproj" />
   </Folder>
 </Solution>

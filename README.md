@@ -16,6 +16,7 @@ A decoupled, extensible multichannel notification ecosystem for **.NET 10** insp
 | **`ArielEspinoza.Notifications.MailKit`** | SMTP email channel powered by MailKit (`IMailKitSender`). | Infrastructure |
 | **`ArielEspinoza.Notifications.EntityFrameworkCore`** | Database persistence channel (`INotificationStore`, `NotificationRecord`) and inbox (`INotificationInbox`) using EF Core. | Infrastructure / Persistence |
 | **`ArielEspinoza.Notifications.SignalR`** | Real-time broadcast channel powered by ASP.NET Core SignalR and discriminated targets (`BroadcastTarget`). | Presentation / Web API |
+| **`ArielEspinoza.Notifications.Slack`** | Slack channel that posts messages through the Slack Web API (`chat.postMessage`) with a bot token. | Infrastructure |
 
 ## Installation
 
@@ -32,6 +33,7 @@ dotnet add package ArielEspinoza.Notifications
 dotnet add package ArielEspinoza.Notifications.MailKit
 dotnet add package ArielEspinoza.Notifications.EntityFrameworkCore
 dotnet add package ArielEspinoza.Notifications.SignalR
+dotnet add package ArielEspinoza.Notifications.Slack
 ```
 
 ---
@@ -148,7 +150,7 @@ Inject `INotificationDispatcher` into your application services or endpoints. A 
 - If every failure is a validation error, they are aggregated into a `ValidationError`. Otherwise the first failure that is not a validation error is returned, so an SMTP outage is not reported as a validation error.
 - An exception thrown by a channel becomes a `Notifications.{Channel}.UnhandledException` failure. Cancellation is not a failure: `OperationCanceledException` propagates.
 - Exceptions are logged through `ILogger` when logging is registered, as in any ASP.NET Core or hosted app. Error messages never include exception messages, which may expose connection strings, hosts or SQL to API clients.
-- Each channel is registered once: calling `AddMailKit`, `AddSignalR`, `AddEntityFrameworkCore` or `AddChannel` again does not duplicate it.
+- Each channel is registered once: calling `AddMailKit`, `AddSignalR`, `AddEntityFrameworkCore`, `AddSlack` or `AddChannel` again does not duplicate it.
 
 ```csharp
 using ArielEspinoza.Notifications.Abstractions;
@@ -181,7 +183,13 @@ To notify an address that is not an entity of your app, such as a sales mailbox 
 await dispatcher.SendAsync(new MailRoute(new EmailAddress("sales@example.com")), new NewLeadNotification(lead), ct);
 ```
 
-A route implements `IOnDemandNotifiable`. Channels that keep state per recipient skip it: the database channel does not store a notification for an address, and the SignalR channel does not broadcast to it. So a notification that also implements `IDatabaseNotification` only sends the email. If you write a custom channel, check for `IOnDemandNotifiable` and decide whether it applies.
+The same works for Slack with a `SlackRoute`, such as an alerts channel:
+
+```csharp
+await dispatcher.SendAsync(new SlackRoute("#alerts"), new NewLeadNotification(lead), ct);
+```
+
+A route implements `IOnDemandNotifiable`. Channels that keep state per recipient skip it: the database channel does not store a notification for an address, and the SignalR channel does not broadcast to it. So a notification that also implements `IDatabaseNotification` only sends the email or the Slack message. If you write a custom channel, check for `IOnDemandNotifiable` and decide whether it applies.
 
 ---
 
@@ -340,6 +348,54 @@ app.MapHub<NotificationHub>("/hubs/notifications");
 
 ---
 
+### 6. `ArielEspinoza.Notifications.Slack`
+
+Create a Slack app with the `chat:write` scope, install it in your workspace and invite the bot to the channels it posts to. Then register the channel in `Program.cs`:
+
+```csharp
+using ArielEspinoza.Notifications;
+using ArielEspinoza.Notifications.Slack;
+
+builder.Services
+    .AddNotifications()
+    .AddSlack(options => options.BotToken = builder.Configuration["Slack:BotToken"]!);
+```
+
+A missing `BotToken` stops the app when it starts with an `OptionsValidationException`. Keep the token in user secrets or a secret store, not in `appsettings.json`.
+
+#### Send a Slack Message
+
+A recipient implements `ISlackNotifiable` (the channel it is posted to), and a notification implements `ISlackNotification`:
+
+```csharp
+using ArielEspinoza.Notifications.Abstractions;
+using ArielEspinoza.Results;
+
+public sealed class Team : ISlackNotifiable
+{
+    public required INotifiableIdentifier Id { get; init; }
+    public required string SlackChannel { get; init; } // "#team-sales" or a channel ID such as "C0123456789"
+}
+
+public sealed record NewLeadNotification(Lead Lead) : ISlackNotification
+{
+    public Result<SlackMessage> ToSlack(ISlackNotifiable recipient) =>
+        new SlackMessage($"New lead: {Lead.Name} ({Lead.Email})");
+}
+```
+
+To post to a channel that is not an entity of your app, send to a `SlackRoute` (see [On-Demand Recipients](#on-demand-recipients)). A notification can also choose the channel itself with `new SlackMessage(text) { Channel = "#alerts" }`, which takes precedence over the recipient's channel.
+
+The channel returns:
+
+- `Notifications.Slack.EmptyText` or `Notifications.Slack.EmptyChannel`: validation errors, nothing is sent.
+- `Notifications.Slack.RateLimited`: Slack throttled the app (HTTP 429); the message says when to retry.
+- `Notifications.Slack.SendFailed`: Slack rejected the message (its error code, such as `channel_not_found` or `not_in_channel`, is in the message), answered with an HTTP error or could not be reached.
+
+The HTTP client is registered with `IHttpClientFactory`, so you can add resilience to it, such as `Microsoft.Extensions.Http.Resilience`, through `services.ConfigureHttpClientDefaults`.
+
+---
+
 ## Sending in the Background
 
 `SendAsync` sends during the request that calls it, so a slow SMTP server slows down that request. The packages do not include a queue, because an in-memory queue loses pending emails on every restart or deploy. Use the job infrastructure your app already has, such as Hangfire, Quartz or a message broker.
@@ -373,7 +429,7 @@ When a failed job is retried, it sends through every channel again, including th
 
 ## Creating a Custom Channel
 
-Extend the ecosystem with your own channel (e.g., SMS, Push, Slack) by implementing `INotificationChannel<TNotification>`, or `INotificationChannel<TNotification, TRecipient>` when the channel needs something from the recipient, such as a phone number.
+Extend the ecosystem with your own channel (e.g., SMS, Push) by implementing `INotificationChannel<TNotification>`, or `INotificationChannel<TNotification, TRecipient>` when the channel needs something from the recipient, such as a phone number.
 
 Declare that capability like `IMailNotifiable`: an interface for the channel and a generic one for the entities, so they keep declaring only their key:
 
