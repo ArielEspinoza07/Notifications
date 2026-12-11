@@ -26,4 +26,19 @@ public sealed class NotificationBuilder(IServiceCollection services)
 
         return this;
     }
+
+    /// <summary>
+    /// Registers <see cref="SmsNotificationChannel"/> and the application&apos;s <see cref="ISmsSender"/> with a scoped
+    /// lifetime. A sender already registered, for example as a typed <see cref="HttpClient"/> with
+    /// <c>AddHttpClient&lt;ISmsSender, TSender&gt;()</c>, is kept.
+    /// </summary>
+    /// <typeparam name="TSender">The sender, which reads its own options, such as the provider credentials.</typeparam>
+    /// <returns>This builder, for chaining.</returns>
+    public NotificationBuilder AddSms<TSender>()
+        where TSender : class, ISmsSender
+    {
+        Services.TryAddScoped<ISmsSender, TSender>();
+
+        return AddChannel<SmsNotificationChannel>();
+    }
 }
