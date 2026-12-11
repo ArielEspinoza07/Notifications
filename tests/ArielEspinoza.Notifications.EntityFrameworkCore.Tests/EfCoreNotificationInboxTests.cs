@@ -1,11 +1,16 @@
+using System.Data.Common;
+
 using ArielEspinoza.Notifications.Abstractions;
 using ArielEspinoza.Notifications.EntityFrameworkCore;
 using ArielEspinoza.Results;
 
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
 
 namespace ArielEspinoza.Notifications.EntityFrameworkCore.Tests;
 
@@ -51,7 +56,7 @@ public sealed class EfCoreNotificationInboxTests : IAsyncLifetime, IDisposable
         var newer = await SeedAsync(_alice, "Newer", Now.AddHours(-1), dataJson: """{"orderId":42}""");
         await SeedAsync(_bob, "OfBob", Now);
 
-        var notifications = await CreateInbox().GetAsync(_alice);
+        var notifications = (await CreateInbox().GetAsync(_alice)).Value;
 
         Assert.Equal([newer.Id, older.Id], notifications.Select(n => n.Id));
         Assert.Equal("Newer", notifications[0].Kind);
@@ -66,7 +71,7 @@ public sealed class EfCoreNotificationInboxTests : IAsyncLifetime, IDisposable
         var unread = await SeedAsync(_alice, "Unread", Now);
         await SeedAsync(_alice, "Read", Now, readAt: Now);
 
-        var notifications = await CreateInbox().GetAsync(_alice, unreadOnly: true);
+        var notifications = (await CreateInbox().GetAsync(_alice, unreadOnly: true)).Value;
 
         var notification = Assert.Single(notifications);
         Assert.Equal(unread.Id, notification.Id);
@@ -79,7 +84,7 @@ public sealed class EfCoreNotificationInboxTests : IAsyncLifetime, IDisposable
         for (var i = 0; i < 5; i++)
             await SeedAsync(_alice, "Kind", Now.AddMinutes(i));
 
-        var notifications = await CreateInbox().GetAsync(_alice, take: 3);
+        var notifications = (await CreateInbox().GetAsync(_alice, take: 3)).Value;
 
         Assert.Equal(3, notifications.Count);
         Assert.Equal(Now.AddMinutes(4), notifications[0].OccurredAt);
@@ -113,7 +118,7 @@ public sealed class EfCoreNotificationInboxTests : IAsyncLifetime, IDisposable
         await SeedAsync(_alice, "Read", Now, readAt: Now);
         await SeedAsync(_bob, "Unread", Now);
 
-        Assert.Equal(2, await CreateInbox().CountUnreadAsync(_alice));
+        Assert.Equal(2, (await CreateInbox().CountUnreadAsync(_alice)).Value);
     }
 
     [Fact]
@@ -168,7 +173,7 @@ public sealed class EfCoreNotificationInboxTests : IAsyncLifetime, IDisposable
         var alreadyRead = await SeedAsync(_alice, "Kind", Now.AddHours(-2), readAt: readAt);
         var ofBob = await SeedAsync(_bob, "Kind", Now.AddHours(-2));
 
-        var marked = await CreateInbox().MarkAllAsReadAsync(_alice);
+        var marked = (await CreateInbox().MarkAllAsReadAsync(_alice)).Value;
 
         Assert.Equal(2, marked);
         Assert.Equal(Now, (await FindAsync(unread1.Id)).ReadAt);
@@ -188,7 +193,66 @@ public sealed class EfCoreNotificationInboxTests : IAsyncLifetime, IDisposable
 
         var inbox = scope.ServiceProvider.GetRequiredService<INotificationInbox>();
 
-        Assert.Equal(0, await inbox.CountUnreadAsync(_alice));
+        Assert.Equal(0, (await inbox.CountUnreadAsync(_alice)).Value);
+    }
+
+    [Theory]
+    [InlineData("Get")]
+    [InlineData("CountUnread")]
+    [InlineData("MarkAsRead")]
+    [InlineData("MarkAllAsRead")]
+    public async Task Operations_WhenTheDatabaseFails_ShouldReturnInboxFailedAndLogTheException(string operation)
+    {
+        var logger = new FakeLogger<EfCoreNotificationInbox<TestDbContext>>();
+        var inbox = new EfCoreNotificationInbox<TestDbContext>(CreateContext(new FailingCommandInterceptor()), logger);
+
+        var result = await RunAsync(inbox, operation, CancellationToken.None);
+
+        Assert.Equal("Notifications.Database.InboxFailed", result.Error.Code);
+        Assert.Equal(ErrorType.Failure, result.Error.Type);
+        Assert.DoesNotContain("database is down", result.Error.Message, StringComparison.Ordinal);
+        var log = Assert.Single(logger.Collector.GetSnapshot());
+        Assert.Equal(LogLevel.Error, log.Level);
+        Assert.Contains("database is down", log.Exception?.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Get")]
+    [InlineData("CountUnread")]
+    [InlineData("MarkAsRead")]
+    [InlineData("MarkAllAsRead")]
+    public async Task Operations_WhenCancelled_ShouldThrow(string operation)
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(CreateInbox(), operation, cts.Token));
+    }
+
+    private Task<Result> RunAsync(INotificationInbox inbox, string operation, CancellationToken ct) => operation switch
+    {
+        "Get" => Upcast(inbox.GetAsync(_alice, ct: ct)),
+        "CountUnread" => Upcast(inbox.CountUnreadAsync(_alice, ct)),
+        "MarkAsRead" => inbox.MarkAsReadAsync(_alice, Guid.CreateVersion7(), ct),
+        "MarkAllAsRead" => Upcast(inbox.MarkAllAsReadAsync(_alice, ct)),
+        _ => throw new ArgumentOutOfRangeException(nameof(operation)),
+    };
+
+    private static async Task<Result> Upcast<T>(Task<Result<T>> task) => await task;
+
+    private sealed class FailingCommandInterceptor : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("The database is down.");
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<object> result, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("The database is down.");
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            => throw new InvalidOperationException("The database is down.");
     }
 
     private sealed record OrderData(int OrderId);
@@ -199,12 +263,12 @@ public sealed class EfCoreNotificationInboxTests : IAsyncLifetime, IDisposable
         public string Value => " ";
     }
 
-    private TestDbContext CreateContext() =>
-        new(new DbContextOptionsBuilder<TestDbContext>().UseSqlite(_connection).Options);
+    private TestDbContext CreateContext(params IInterceptor[] interceptors) =>
+        new(new DbContextOptionsBuilder<TestDbContext>().UseSqlite(_connection).AddInterceptors(interceptors).Options);
 
     // Each call gets its own context, as each request of an application would.
     private EfCoreNotificationInbox<TestDbContext> CreateInbox() =>
-        new(CreateContext(), new FixedTimeProvider(Now));
+        new(CreateContext(), timeProvider: new FixedTimeProvider(Now));
 
     private async Task<NotificationRecord> SeedAsync(
         StringNotifiableIdentifier recipient,

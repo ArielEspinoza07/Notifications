@@ -245,27 +245,34 @@ With `AutoSaveChanges = true`, a record that fails to save is detached from your
 
 You pass the identifier, not the entity, so you don't need to load the user just to read their notifications. Build the identifier from the user's claims. It must be the same identifier the entity exposes: for `Customer : IMailNotifiable<Guid>`, that is a `GuidNotifiableIdentifier`.
 
+Every operation returns a `Result`:
+- A storage failure becomes a `Notifications.Database.InboxFailed` failure (500). The exception is logged, and the error message does not include it.
+- `MarkAsReadAsync` returns `Notifications.Database.NotFound` (404) when the notification does not exist or belongs to another recipient.
+
+The example maps failures with `ToProblemDetails` from [`ArielEspinoza.Results.AspNetCore`](https://www.nuget.org/packages/ArielEspinoza.Results.AspNetCore):
+
 ```csharp
 using System.Security.Claims;
 using ArielEspinoza.Notifications.Abstractions;
+using ArielEspinoza.Results.AspNetCore;
 
 var notifications = app.MapGroup("/notifications").RequireAuthorization();
 
-notifications.MapGet("/", (ClaimsPrincipal user, INotificationInbox inbox, bool? unreadOnly, CancellationToken ct) =>
-    inbox.GetAsync(RecipientId(user), unreadOnly ?? false, take: 20, ct)); // Most recent first
+notifications.MapGet("/", async (ClaimsPrincipal user, INotificationInbox inbox, bool? unreadOnly, CancellationToken ct) =>
+    (await inbox.GetAsync(RecipientId(user), unreadOnly ?? false, take: 20, ct)) // Most recent first
+        .Match(TypedResults.Ok, failure => failure.ToProblemDetails()));
 
-notifications.MapGet("/unread-count", (ClaimsPrincipal user, INotificationInbox inbox, CancellationToken ct) =>
-    inbox.CountUnreadAsync(RecipientId(user), ct));
+notifications.MapGet("/unread-count", async (ClaimsPrincipal user, INotificationInbox inbox, CancellationToken ct) =>
+    (await inbox.CountUnreadAsync(RecipientId(user), ct))
+        .Match(TypedResults.Ok, failure => failure.ToProblemDetails()));
 
 notifications.MapPost("/{id:guid}/read", async (Guid id, ClaimsPrincipal user, INotificationInbox inbox, CancellationToken ct) =>
-{
-    // Notifications.Database.NotFound when the notification does not exist or is not theirs
-    var result = await inbox.MarkAsReadAsync(RecipientId(user), id, ct);
-    return result.IsSuccess ? TypedResults.NoContent() : (IResult)TypedResults.NotFound();
-});
+    (await inbox.MarkAsReadAsync(RecipientId(user), id, ct))
+        .Match(TypedResults.NoContent, failure => failure.ToProblemDetails()));
 
-notifications.MapPost("/read-all", (ClaimsPrincipal user, INotificationInbox inbox, CancellationToken ct) =>
-    inbox.MarkAllAsReadAsync(RecipientId(user), ct)); // A single UPDATE statement
+notifications.MapPost("/read-all", async (ClaimsPrincipal user, INotificationInbox inbox, CancellationToken ct) =>
+    (await inbox.MarkAllAsReadAsync(RecipientId(user), ct)) // A single UPDATE statement
+        .Match(TypedResults.Ok, failure => failure.ToProblemDetails()));
 
 static GuidNotifiableIdentifier RecipientId(ClaimsPrincipal user) =>
     new(Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!));
@@ -274,7 +281,11 @@ static GuidNotifiableIdentifier RecipientId(ClaimsPrincipal user) =>
 `StoredNotification` is a read-only copy, and `GetData<T>()` deserializes its data. If you changed `JsonSerializerOptions`, pass the same options: `GetData<T>(options)`.
 
 ```csharp
-foreach (var notification in await inbox.GetAsync(recipientId, unreadOnly: true, ct: ct))
+var result = await inbox.GetAsync(recipientId, unreadOnly: true, ct: ct);
+if (result.IsFailure)
+    return result.Error;
+
+foreach (var notification in result.Value)
 {
     if (notification.Kind == "OrderShipped")
     {
