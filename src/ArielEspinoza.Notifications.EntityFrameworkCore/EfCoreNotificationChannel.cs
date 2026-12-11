@@ -23,7 +23,10 @@ public sealed class EfCoreNotificationChannel(
     /// <inheritdoc/>
     public string Name => "Database";
 
-    /// <summary>Stores the notification for the recipient, with its data serialized as JSON.</summary>
+    /// <summary>
+    /// Stores the notification for the recipient, with its data serialized as JSON. Nothing is stored for an
+    /// <see cref="IOnDemandNotifiable"/> recipient.
+    /// </summary>
     /// <param name="recipient">The recipient.</param>
     /// <param name="notification">The notification.</param>
     /// <param name="ct">Cancels the operation.</param>
@@ -36,6 +39,10 @@ public sealed class EfCoreNotificationChannel(
         IDatabaseNotification notification,
         CancellationToken ct = default)
     {
+        // An on-demand recipient is an address, not a user: there is no inbox to store the notification in.
+        if (recipient is IOnDemandNotifiable)
+            return Result.Success();
+
         var payload = notification.ToDatabase(recipient);
 
         if (string.IsNullOrWhiteSpace(payload.Kind))

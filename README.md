@@ -173,6 +173,16 @@ public sealed class OrderService(INotificationDispatcher dispatcher)
 }
 ```
 
+#### On-Demand Recipients
+
+To notify an address that is not an entity of your app, such as a sales mailbox or the address typed in a contact form, send to a `MailRoute`:
+
+```csharp
+await dispatcher.SendAsync(new MailRoute(new EmailAddress("sales@example.com")), new NewLeadNotification(lead), ct);
+```
+
+A route implements `IOnDemandNotifiable`. Channels that keep state per recipient skip it: the database channel does not store a notification for an address, and the SignalR channel does not broadcast to it. So a notification that also implements `IDatabaseNotification` only sends the email. If you write a custom channel, check for `IOnDemandNotifiable` and decide whether it applies.
+
 ---
 
 ### 3. `ArielEspinoza.Notifications.MailKit`

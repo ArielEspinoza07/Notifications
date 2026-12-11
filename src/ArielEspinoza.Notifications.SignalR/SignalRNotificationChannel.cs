@@ -14,7 +14,10 @@ public sealed class SignalRNotificationChannel(ISignalRBroadcaster broadcaster)
     /// <inheritdoc/>
     public string Name => "SignalR";
 
-    /// <summary>Pushes the notification to its targets; without targets nothing is sent.</summary>
+    /// <summary>
+    /// Pushes the notification to its targets; without targets, or for an <see cref="IOnDemandNotifiable"/> recipient,
+    /// nothing is sent.
+    /// </summary>
     /// <param name="recipient">The recipient.</param>
     /// <param name="notification">The notification.</param>
     /// <param name="ct">Cancels the operation.</param>
@@ -24,6 +27,10 @@ public sealed class SignalRNotificationChannel(ISignalRBroadcaster broadcaster)
         IBroadcastNotification notification,
         CancellationToken ct = default)
     {
+        // An on-demand recipient is an address, not a user: there is no one to broadcast to.
+        if (recipient is IOnDemandNotifiable)
+            return Result.Success();
+
         IReadOnlyCollection<BroadcastTarget> targets = [.. notification.BroadcastOn(recipient)];
 
         if (targets.Count == 0)

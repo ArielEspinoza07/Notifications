@@ -34,4 +34,17 @@ public sealed class EfCoreNotificationChannelTests
                 r.DataJson.Contains("\"invoiceId\":42")),
             Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task SendAsync_WithOnDemandRecipient_ShouldNotStoreTheNotification()
+    {
+        var store = Substitute.For<INotificationStore>();
+        var channel = new EfCoreNotificationChannel(store, Options.Create(new EfCoreNotificationOptions()));
+        var route = new MailRoute(new EmailAddress("sales@example.com"));
+
+        var result = await ((INotificationChannel)channel).SendAsync(route, new MultiChannelNotification());
+
+        Assert.True(result.IsSuccess);
+        await store.DidNotReceive().SaveAsync(Arg.Any<NotificationRecord>(), Arg.Any<CancellationToken>());
+    }
 }

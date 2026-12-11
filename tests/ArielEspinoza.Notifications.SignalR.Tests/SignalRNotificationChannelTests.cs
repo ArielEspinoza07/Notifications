@@ -33,6 +33,22 @@ public sealed class SignalRNotificationChannelTests
     }
 
     [Fact]
+    public async Task SendAsync_WithOnDemandRecipient_ShouldNotBroadcast()
+    {
+        var broadcaster = Substitute.For<ISignalRBroadcaster>();
+        var channel = new SignalRNotificationChannel(broadcaster);
+        var route = new MailRoute(new EmailAddress("sales@example.com"));
+
+        var result = await ((INotificationChannel)channel).SendAsync(route, new MultiChannelNotification());
+
+        Assert.True(result.IsSuccess);
+        await broadcaster.DidNotReceive().BroadcastAsync(
+            Arg.Any<IEnumerable<BroadcastTarget>>(),
+            Arg.Any<IBroadcastNotificationPayload>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SendAsync_WhenTargetsAreLazy_ShouldCallBroadcastOnOnce()
     {
         var broadcaster = Substitute.For<ISignalRBroadcaster>();

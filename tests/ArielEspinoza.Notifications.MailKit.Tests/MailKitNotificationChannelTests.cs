@@ -29,6 +29,23 @@ public sealed class MailKitNotificationChannelTests
     }
 
     [Fact]
+    public async Task SendAsync_WithMailRoute_ShouldSendToTheRouteAddress()
+    {
+        var sender = Substitute.For<IMailKitSender>();
+        sender.SendAsync(Arg.Any<IMailNotificationPayload>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success());
+        var channel = new MailKitNotificationChannel(sender);
+        var route = new MailRoute(new EmailAddress("sales@example.com"));
+
+        var result = await ((INotificationChannel)channel).SendAsync(route, new MailOnlyNotification("Hello", "<p>World</p>"));
+
+        Assert.True(result.IsSuccess);
+        await sender.Received(1).SendAsync(
+            Arg.Is<IMailNotificationPayload>(p => p.ToEmail.Value == "sales@example.com"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SendAsync_WhenRecipientIsNotMailNotifiable_ShouldSkipAndReturnSuccess()
     {
         var sender = Substitute.For<IMailKitSender>();
