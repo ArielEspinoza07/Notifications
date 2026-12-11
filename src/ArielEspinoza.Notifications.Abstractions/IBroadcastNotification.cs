@@ -1,3 +1,4 @@
+using ArielEspinoza.Results;
 
 namespace ArielEspinoza.Notifications.Abstractions;
 
@@ -11,6 +12,6 @@ public interface IBroadcastNotification : INotification
 
     /// <summary>Builds the message pushed to the clients.</summary>
     /// <param name="recipient">The recipient.</param>
-    /// <returns>The message.</returns>
-    IBroadcastNotificationPayload ToBroadcast(INotifiable recipient);
+    /// <returns>The message, or the error that prevents building it.</returns>
+    Result<IBroadcastNotificationPayload> ToBroadcast(INotifiable recipient);
 }

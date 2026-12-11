@@ -31,8 +31,8 @@ public sealed class EfCoreNotificationChannel(
     /// <param name="notification">The notification.</param>
     /// <param name="ct">Cancels the operation.</param>
     /// <returns>
-    /// A success, a <c>Notifications.Database.EmptyKind</c> validation error when the payload has no kind, or the
-    /// store failure.
+    /// A success, the error of <see cref="IDatabaseNotification.ToDatabase"/>, a
+    /// <c>Notifications.Database.EmptyKind</c> validation error when the payload has no kind, or the store failure.
     /// </returns>
     public async Task<Result> SendAsync(
         INotifiable recipient,
@@ -43,7 +43,11 @@ public sealed class EfCoreNotificationChannel(
         if (recipient is IOnDemandNotifiable)
             return Result.Success();
 
-        var payload = notification.ToDatabase(recipient);
+        var payloadResult = notification.ToDatabase(recipient);
+        if (payloadResult.IsFailure)
+            return payloadResult.Error;
+
+        var payload = payloadResult.Value;
 
         if (string.IsNullOrWhiteSpace(payload.Kind))
             return Error.Validation(

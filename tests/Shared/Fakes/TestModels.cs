@@ -21,13 +21,13 @@ public sealed record MultiChannelNotification(
             .WithHtmlBody(HtmlBody)
             .Build();
 
-    public IDatabaseNotificationPayload ToDatabase(INotifiable recipient)
+    public Result<IDatabaseNotificationPayload> ToDatabase(INotifiable recipient)
         => new DatabaseNotificationPayload(Kind, Data);
 
     public IEnumerable<BroadcastTarget> BroadcastOn(INotifiable recipient)
         => [new BroadcastTarget.User(recipient.Id)];
 
-    public IBroadcastNotificationPayload ToBroadcast(INotifiable recipient)
+    public Result<IBroadcastNotificationPayload> ToBroadcast(INotifiable recipient)
         => new BroadcastNotificationPayload(BroadcastTitle);
 }
 

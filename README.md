@@ -72,6 +72,19 @@ public sealed class Customer : IMailNotifiable<Guid>
 }
 ```
 
+Each recipient capability has a generic variant for entities: `IMailNotifiable<TKey>` (an `Email`) and `ISlackNotifiable<TKey>` (a `SlackChannel`). An entity implements every capability it has with the same key, and all of them share one `Id`:
+
+```csharp
+public sealed class Team : IMailNotifiable<Guid>, ISlackNotifiable<Guid>
+{
+    public required Guid Id { get; init; }
+    public required IEmail Email { get; init; }
+    public required string SlackChannel { get; init; } // "#team-sales" or a channel ID such as "C0123456789"
+}
+```
+
+The non-generic interfaces (`INotifiable`, `IMailNotifiable`, `ISlackNotifiable`) are what channels receive. Implement them directly only when the recipient has no key of its own, which is what `MailRoute` and `SlackRoute` do (see [On-Demand Recipients](#on-demand-recipients)): their `Id`, such as `mail:sales@example.com`, only identifies the send in logs and error messages.
+
 #### Create a Multichannel Notification
 A single notification class can target multiple channels simultaneously by implementing `IMailNotification`, `IDatabaseNotification`, and/or `IBroadcastNotification`:
 
@@ -94,7 +107,7 @@ public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumbe
             .Build();
     }
 
-    public IDatabaseNotificationPayload ToDatabase(INotifiable recipient)
+    public Result<IDatabaseNotificationPayload> ToDatabase(INotifiable recipient)
     {
         return new DatabaseNotificationPayload(
             Kind: "OrderShipped",
@@ -110,7 +123,7 @@ public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumbe
         ];
     }
 
-    public IBroadcastNotificationPayload ToBroadcast(INotifiable recipient)
+    public Result<IBroadcastNotificationPayload> ToBroadcast(INotifiable recipient)
     {
         return new BroadcastNotificationPayload(
             Title: "Order Shipped",
@@ -118,6 +131,8 @@ public sealed record OrderShippedNotification(Guid OrderId, string TrackingNumbe
     }
 }
 ```
+
+Every `To{Channel}` method (`ToMail`, `ToDatabase`, `ToBroadcast`, `ToSlack`) returns a `Result`: return the payload, which converts implicitly, or an `Error` when it cannot be built, such as `Error.Validation("Order.MissingTracking", "...")`. The channel then returns that error without sending, and the other channels still run. `BroadcastOn` returns the targets only: an empty list skips the broadcast.
 
 #### HTML Templates (`EmailTemplateBuilder`)
 `WithHtmlTemplate` takes the template HTML, not a file path, and safely injects both escaped variables and trusted HTML fragments. `ToMail` runs once per recipient, so load the template once (at startup, from an embedded resource or a cache) instead of reading the file for every email:
@@ -365,15 +380,15 @@ A missing `BotToken` stops the app when it starts with an `OptionsValidationExce
 
 #### Send a Slack Message
 
-A recipient implements `ISlackNotifiable` (the channel it is posted to), and a notification implements `ISlackNotification`:
+A recipient implements `ISlackNotifiable<TKey>` (the channel it is posted to), and a notification implements `ISlackNotification`:
 
 ```csharp
 using ArielEspinoza.Notifications.Abstractions;
 using ArielEspinoza.Results;
 
-public sealed class Team : ISlackNotifiable
+public sealed class Team : ISlackNotifiable<Guid>
 {
-    public required INotifiableIdentifier Id { get; init; }
+    public required Guid Id { get; init; }
     public required string SlackChannel { get; init; } // "#team-sales" or a channel ID such as "C0123456789"
 }
 

@@ -74,6 +74,7 @@ public sealed class NotifiableKeyTests
         var customer = new Customer(Guid.NewGuid());
 
         Assert.Equal(((IMailNotifiable)customer).Id, ((ISmsNotifiable)customer).Id);
+        Assert.Equal(((IMailNotifiable)customer).Id, ((ISlackNotifiable)customer).Id);
     }
 
     private sealed record Entity<TKey>(TKey Id) : INotifiable<TKey>
@@ -93,8 +94,9 @@ public sealed class NotifiableKeyTests
     private interface ISmsNotifiable<out TKey> : ISmsNotifiable, INotifiable<TKey>
         where TKey : notnull;
 
-    private sealed record Customer(Guid Id) : IMailNotifiable<Guid>, ISmsNotifiable<Guid>
+    private sealed record Customer(Guid Id) : IMailNotifiable<Guid>, ISmsNotifiable<Guid>, ISlackNotifiable<Guid>
     {
+        public string SlackChannel => "#customer-success";
         public IEmail Email { get; } = new EmailAddress("customer@example.com");
         public string Phone => "+15550100";
     }

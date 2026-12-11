@@ -47,4 +47,24 @@ public sealed class EfCoreNotificationChannelTests
         Assert.True(result.IsSuccess);
         await store.DidNotReceive().SaveAsync(Arg.Any<NotificationRecord>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task SendAsync_WhenToDatabaseFails_ShouldReturnItsErrorWithoutStoring()
+    {
+        var store = Substitute.For<INotificationStore>();
+        var channel = new EfCoreNotificationChannel(store, Options.Create(new EfCoreNotificationOptions()));
+        var recipient = new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()));
+
+        var result = await ((INotificationChannel)channel).SendAsync(recipient, new FailingDatabaseNotification());
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Order.MissingData", result.Error.Code);
+        await store.DidNotReceive().SaveAsync(Arg.Any<NotificationRecord>(), Arg.Any<CancellationToken>());
+    }
+
+    private sealed class FailingDatabaseNotification : IDatabaseNotification
+    {
+        public Result<IDatabaseNotificationPayload> ToDatabase(INotifiable recipient)
+            => Error.Validation("Order.MissingData", "The order has no data.");
+    }
 }

@@ -49,6 +49,23 @@ public sealed class SignalRNotificationChannelTests
     }
 
     [Fact]
+    public async Task SendAsync_WhenToBroadcastFails_ShouldReturnItsErrorWithoutBroadcasting()
+    {
+        var broadcaster = Substitute.For<ISignalRBroadcaster>();
+        var channel = new SignalRNotificationChannel(broadcaster);
+        var recipient = new BasicNotifiable(new GuidNotifiableIdentifier(Guid.NewGuid()));
+
+        var result = await ((INotificationChannel)channel).SendAsync(recipient, new FailingBroadcastNotification());
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("Order.MissingData", result.Error.Code);
+        await broadcaster.DidNotReceive().BroadcastAsync(
+            Arg.Any<IEnumerable<BroadcastTarget>>(),
+            Arg.Any<IBroadcastNotificationPayload>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task SendAsync_WhenTargetsAreLazy_ShouldCallBroadcastOnOnce()
     {
         var broadcaster = Substitute.For<ISignalRBroadcaster>();
@@ -65,6 +82,14 @@ public sealed class SignalRNotificationChannelTests
         Assert.Equal(1, notification.BroadcastOnCalls);
     }
 
+    private sealed class FailingBroadcastNotification : IBroadcastNotification
+    {
+        public IEnumerable<BroadcastTarget> BroadcastOn(INotifiable recipient) => [new BroadcastTarget.All()];
+
+        public Result<IBroadcastNotificationPayload> ToBroadcast(INotifiable recipient)
+            => Error.Validation("Order.MissingData", "The order has no data.");
+    }
+
     private sealed class LazyTargetsNotification : IBroadcastNotification
     {
         public int BroadcastOnCalls { get; private set; }
@@ -75,7 +100,7 @@ public sealed class SignalRNotificationChannelTests
             return Targets(recipient);
         }
 
-        public IBroadcastNotificationPayload ToBroadcast(INotifiable recipient) => new BroadcastNotificationPayload("Title");
+        public Result<IBroadcastNotificationPayload> ToBroadcast(INotifiable recipient) => new BroadcastNotificationPayload("Title");
 
         private static IEnumerable<BroadcastTarget> Targets(INotifiable recipient)
         {

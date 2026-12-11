@@ -21,7 +21,7 @@ public sealed class SignalRNotificationChannel(ISignalRBroadcaster broadcaster)
     /// <param name="recipient">The recipient.</param>
     /// <param name="notification">The notification.</param>
     /// <param name="ct">Cancels the operation.</param>
-    /// <returns>A success, or the broadcaster failure.</returns>
+    /// <returns>A success, the error of <see cref="IBroadcastNotification.ToBroadcast"/>, or the broadcaster failure.</returns>
     public async Task<Result> SendAsync(
         INotifiable recipient,
         IBroadcastNotification notification,
@@ -36,8 +36,10 @@ public sealed class SignalRNotificationChannel(ISignalRBroadcaster broadcaster)
         if (targets.Count == 0)
             return Result.Success();
 
-        var payload = notification.ToBroadcast(recipient);
+        var payloadResult = notification.ToBroadcast(recipient);
+        if (payloadResult.IsFailure)
+            return payloadResult.Error;
 
-        return await broadcaster.BroadcastAsync(targets, payload, ct);
+        return await broadcaster.BroadcastAsync(targets, payloadResult.Value, ct);
     }
 }

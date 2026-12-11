@@ -45,6 +45,6 @@ public sealed class NotificationChannelTests
 
     private sealed class DatabaseOnlyNotification : IDatabaseNotification
     {
-        public IDatabaseNotificationPayload ToDatabase(INotifiable recipient) => new DatabaseNotificationPayload("Kind");
+        public Result<IDatabaseNotificationPayload> ToDatabase(INotifiable recipient) => new DatabaseNotificationPayload("Kind");
     }
 }
