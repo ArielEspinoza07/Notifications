@@ -85,19 +85,10 @@ public sealed class NotifiableKeyTests
         public string Value => $"user-{Number}";
     }
 
-    // A capability of a custom channel, declared with the same pattern as IMailNotifiable<TKey>.
-    private interface ISmsNotifiable : INotifiable
-    {
-        string Phone { get; }
-    }
-
-    private interface ISmsNotifiable<out TKey> : ISmsNotifiable, INotifiable<TKey>
-        where TKey : notnull;
-
     private sealed record Customer(Guid Id) : IMailNotifiable<Guid>, ISmsNotifiable<Guid>, ISlackNotifiable<Guid>
     {
         public string SlackChannel => "#customer-success";
         public IEmail Email { get; } = new EmailAddress("customer@example.com");
-        public string Phone => "+15550100";
+        public IPhoneNumber Phone { get; } = new PhoneNumber("+14155550100");
     }
 }
