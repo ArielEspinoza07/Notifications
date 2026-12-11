@@ -23,8 +23,8 @@ public sealed class SlackNotificationChannel(ISlackSender sender)
     /// <param name="notification">The notification.</param>
     /// <param name="ct">Cancels the operation.</param>
     /// <returns>
-    /// A success; the error of <see cref="ISlackNotification.ToSlack"/>; a <c>Notifications.Slack.EmptyText</c> or
-    /// <c>Notifications.Slack.EmptyChannel</c> validation error; or the sender failure.
+    /// A success; the error of <see cref="ISlackNotification.ToSlack"/>; a <c>Notifications.Slack.EmptyChannel</c>
+    /// validation error when neither the message nor the recipient has a channel; or the sender failure.
     /// </returns>
     public async Task<Result> SendAsync(
         ISlackNotifiable recipient,
@@ -36,9 +36,8 @@ public sealed class SlackNotificationChannel(ISlackSender sender)
             return messageResult.Error;
 
         var message = messageResult.Value;
-        if (string.IsNullOrWhiteSpace(message.Text))
-            return Error.Validation("Notifications.Slack.EmptyText", "Slack message text is required.");
 
+        // SlackMessage guarantees its text and channel; the recipient's channel comes from the app's data.
         var channel = message.Channel ?? recipient.SlackChannel;
         if (string.IsNullOrWhiteSpace(channel))
             return Error.Validation(

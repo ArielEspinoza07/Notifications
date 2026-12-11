@@ -50,16 +50,6 @@ public sealed class SlackNotificationChannelTests
     }
 
     [Fact]
-    public async Task SendAsync_WhenTextIsEmpty_ShouldReturnValidationErrorWithoutPosting()
-    {
-        var result = await Send(new SlackRoute("#alerts"), new SlackNotification(new SlackMessage(" ")));
-
-        Assert.Equal("Notifications.Slack.EmptyText", result.Error.Code);
-        Assert.Equal(ErrorType.Validation, result.Error.Type);
-        await _sender.DidNotReceiveWithAnyArgs().SendAsync(default!, default!, default);
-    }
-
-    [Fact]
     public async Task SendAsync_WhenThereIsNoChannel_ShouldReturnValidationErrorWithoutPosting()
     {
         var recipient = new SlackUser(new StringNotifiableIdentifier("ana"), "");

@@ -399,11 +399,11 @@ public sealed record NewLeadNotification(Lead Lead) : ISlackNotification
 }
 ```
 
-To post to a channel that is not an entity of your app, send to a `SlackRoute` (see [On-Demand Recipients](#on-demand-recipients)). A notification can also choose the channel itself with `new SlackMessage(text) { Channel = "#alerts" }`, which takes precedence over the recipient's channel.
+To post to a channel that is not an entity of your app, send to a `SlackRoute` (see [On-Demand Recipients](#on-demand-recipients)). A notification can also choose the channel itself with `new SlackMessage(text) { Channel = "#alerts" }`, which takes precedence over the recipient's channel. `SlackMessage` throws `ArgumentException` for an empty text or channel, a bug in the notification; when the text comes from external data, check it in `ToSlack` and return an `Error.Validation` instead.
 
 The channel returns:
 
-- `Notifications.Slack.EmptyText` or `Notifications.Slack.EmptyChannel`: validation errors, nothing is sent.
+- `Notifications.Slack.EmptyChannel`: a validation error when neither the message nor the recipient has a channel, such as a `Team` saved without one; nothing is sent.
 - `Notifications.Slack.RateLimited`: Slack throttled the app (HTTP 429); the message says when to retry.
 - `Notifications.Slack.SendFailed`: Slack rejected the message (its error code, such as `channel_not_found` or `not_in_channel`, is in the message), answered with an HTTP error or could not be reached.
 
